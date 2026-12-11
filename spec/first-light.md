@@ -91,7 +91,7 @@ Datum `ProgramDatum`:
 | `min_deposit` | `Int` | Minimum spam deposit (lovelace). |
 | `reveal_window` | `Int` | ms after the commit to reveal. |
 | `response_window` | `Int` | ms after the reveal for the committee to judge. |
-| `tiers` | `List<Int>` | Payout per severity, ascending (lovelace). |
+| `tiers` | `List<Int>` | Payout per severity, strictly ascending, enforced at creation (lovelace). Tier 0 is what `Claim` pays. |
 | `closing_from` | `Option<Int>` | Set by `RequestClose`; `Close` is allowed only after `closing_from + reveal_window + 2 × response_window` (one extra window of grace so a pending `Claim` always lands first). |
 
 Redeemers: `TopUp`, `Settle`, `RequestClose`, `Close`.
