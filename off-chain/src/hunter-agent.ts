@@ -453,6 +453,9 @@ async function runCli(): Promise<void> {
       const deployed = loadFirstLightDeployment();
       const envRes = loadEnv();
       if (flags.submit === "true" && deployed && envRes.ok) {
+        if (!deployed.breaker.seedUtxo) {
+          throw new Error("deployment-preprod.json is missing breaker.seedUtxo");
+        }
         const { wallet, provider } = await createWalletFromEnv(envRes.env);
         const network = await resolveNetwork(envRes.env, provider);
         const contract = new FirstLightContract({
@@ -464,7 +467,8 @@ async function runCli(): Promise<void> {
             tokenName: deployed.economicSettings.tokenName,
             address: deployed.economicSettings.address,
           },
-          breakerPrefixBytes: prefixBytes,
+          breakerSeedUtxo: deployed.breaker.seedUtxo,
+          breakerPrefixBytes: deployed.breaker.prefixBytes ?? prefixBytes,
         });
         const built = await contract.breakProtocol({
           firstHex: collision.firstHex,
@@ -473,7 +477,7 @@ async function runCli(): Promise<void> {
         await built.sign();
         await built.submit();
         await waitForTx(provider, built.txHash, await wallet.getChangeAddress());
-        console.log(`  BROKEN tx: ${cardanoscanPreprodTxUrl(built.txHash)}`);
+        console.log(`  ALIVE burned tx: ${cardanoscanPreprodTxUrl(built.txHash)}`);
       }
       break;
     }

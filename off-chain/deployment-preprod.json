@@ -1,6 +1,6 @@
 {
   "network": "preprod",
-  "deployedAt": "2026-12-11T05:35:05.656Z",
+  "deployedAt": "2026-12-11T11:45:30.453Z",
   "economicSettings": {
     "deployment": {
       "seedUtxo": {
@@ -23,10 +23,15 @@
     "stakeCredentialHash": "2e920d44eb093dc59a752565402b4d3c1c556839b8fc1e682c994c6e"
   },
   "breaker": {
+    "seedUtxo": {
+      "txHash": "bf7ffb9248a39f6da8d3f113806518160fda245c434e22d9613a2a9305da3359",
+      "outputIndex": 1
+    },
     "prefixBytes": 2,
-    "policyId": "725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba9707",
-    "address": "addr_test1wpe9ee6tqn82taymxg7ax65y4hjzss0ls3hyajc8ykafwpc3cdhw6",
-    "brokenUnit": "725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba970742524f4b454e"
+    "policyId": "e8c620562acd331d61132e7c18a9d3e97af06d1c6b263a9adf274806",
+    "address": "addr_test1wr5vvgzk9txnx8tpzvh8cx9f605h4urdr34jvw56mun5spshqldel",
+    "aliveUnit": "e8c620562acd331d61132e7c18a9d3e97af06d1c6b263a9adf274806414c495645",
+    "armTxHash": "28bce0c4237b8105fc78c30af62793fb46105b3098456486393a56ec88b60ada"
   },
   "emergencySettings": {
     "deployment": {
@@ -46,9 +51,9 @@
     "version": 1,
     "canaryPolicyId": "742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c",
     "maxPauseMs": 3600000,
-    "scriptHash": "f19821752603738ebc45297c96ff0acaa0c123bcba75ea7a45e17275",
-    "address": "addr_test1wrcesgt4ycph8r4ug55he9hlpt92psfrhja8t6n6ghshyagaannal",
-    "lockTxHash": "97de948ea9140dd4c19548b25b29b8645f354bcd5f9759497749329311086aa1"
+    "scriptHash": "b6932341160fe024686bee4d6f1766a3caa10c407803f2712621aba3",
+    "address": "addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr",
+    "lockTxHash": "7696b79c3bd65c90f003f5cf2b701fc54f10197dcb9fe6b9b5984a20979b11bd"
   },
   "program": {
     "programId": "5bcb6a08568846627438edc0e825b6b6ab496e00bca7dc3b8352a290",
@@ -78,7 +83,8 @@
     "pauseProposeTxHash": "3756b3bde84d3b1969ac71b60a7495b3f86278be4bf55b15151259f761d06902",
     "pauseApplyTxHash": "3acb7b3373adcb00ba86f61cd806dd26133fc12ef5fb8fd5fa72869d699a0266",
     "acceptTxHash": "bf7ffb9248a39f6da8d3f113806518160fda245c434e22d9613a2a9305da3359",
-    "brokenTxHash": "8f8e15082cdd08e00fa1d817c54819837904c41b0252a2d4b7f88ae7d39dcdad",
+    "roverMoveTxHash": "1b448c3dfd18959d9ca9e06fe803d4b6ad542cbeaf54c596a1e346a5f0c19fa3",
+    "breakTxHash": "dab4abf50d3dece852122249b91d14a5d711157e87f07490e37532541c42faab",
     "giftCardCommitTxHash": "52f2ab4b1a1a627b82c81f9d693eff9e5a9c0c41b2979d6abb15b01f4df2dd91",
     "giftCardPauseTxHash": "70f1998779e6e42a6a922c0b9390581af5f51179516631a0aba85bfcb2feea1a",
     "giftCardUnpauseTxHash": "024156e2679e470436f02405dbf9acd5fda340e0bbf794cbd406fcfd6fd772c2",

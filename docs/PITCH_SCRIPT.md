@@ -23,7 +23,7 @@
 >
 > En el centro está **First Light**, y alrededor funcionan tres alarmas reales on-chain:
 > 1. **Un humano o agente sella un bug** mediante commit-reveal (`blake2b_256(report_digest ‖ salt)`): en la cadena solo viaja el digest, sin filtrar el exploit.
-> 2. **Una prueba matemática (`Breaker`):** cualquiera que presente una colisión de hash mintea `BROKEN` y frena el protocolo al instante, sin guardianes.
+> 2. **Una prueba matemática (`Breaker`):** cualquiera que presente una colisión de hash quema el token `ALIVE` y frena el protocolo al instante, sin guardianes.
 > 3. **El canario cuántico:** nuestro `Rover` exige en cada movimiento el canario cuántico real v2 de `cardanobikes` en Preprod (`742cfbac…145c`); si muere, se congela solo.
 >
 > Y no es teoría: **protegimos el `giftcard` del template de `cardano-init` sin tocarle una sola línea de código.** Un cazador sella un hallazgo contra el gift card, los guardianes activan su `Settings`, el retiro falla on-chain, se despausa y vuelve a funcionar.

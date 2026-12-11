@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
 import {
+  armBreaker,
   decodeRoverState,
   FirstLightContract,
   paymentKeyHashOfAddress,
@@ -41,14 +42,14 @@ import {
 
 // End-to-end integration test for First Light on a real Yaci DevKit devnet:
 //   (1) Mint a local test canary token, deploy Economic Settings (24h delay),
-//       Emergency Settings (0 delay), first_light(econ), breaker(2), and
-//       rover(1, ..., testCanaryPolicy, 3_600_000).
+//       Emergency Settings (0 delay), first_light(econ), arm breaker(seed, 2)
+//       (+1 ALIVE), and rover(1, ..., testCanaryPolicy, 3_600_000).
 //   (2) Create a First Light bounty program.
 //   (3) Execute commit -> reveal -> accept and verify hunter + treasury payouts.
-//   (4) Move Rover while unpaused + canary present; verify failure when:
+//   (4) Move Rover while unpaused + ALIVE + canary present; verify failure when:
 //         a) canary reference input is omitted,
 //         b) Emergency pause window is active,
-//         c) BROKEN token is referenced.
+//         c) collision spends ALIVE UTxO & burns -1 ALIVE (rover fails without ALIVE).
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -214,6 +215,15 @@ async function createFundedWallet(
     const emInitial = await emSettings.fetch();
     expect(emInitial.state.window).toEqual({ pausedAt: 0, pauseUntil: 0 });
 
+    const armed = await armBreaker({
+      provider,
+      network,
+      wallet: admin.wallet,
+      prefixBytes: 2,
+    });
+    const armTx = await signAndSubmit(armed.built);
+    await waitForTx(provider, armTx, admin.address);
+
     const adminContract = new FirstLightContract({
       provider,
       network,
@@ -221,11 +231,15 @@ async function createFundedWallet(
       econSettings: econSettings.ref,
       emergencySettings: emSettings.ref,
       stakeCredentialHash: admin.stakeHash ?? undefined,
+      breakerSeedUtxo: armed.seedUtxo,
       breakerPrefixBytes: 2,
       canaryPolicyId: testCanaryPolicyId,
       roverVersion: 1,
       roverMaxPauseMs: ROVER_MAX_PAUSE_MS,
     });
+
+    const aliveUtxo = await adminContract.findBreakerAliveUtxo();
+    expect(aliveUtxo).toBeDefined();
 
     const hunterContract = new FirstLightContract({
       provider,
@@ -234,6 +248,7 @@ async function createFundedWallet(
       econSettings: econSettings.ref,
       emergencySettings: emSettings.ref,
       stakeCredentialHash: admin.stakeHash ?? undefined,
+      breakerSeedUtxo: armed.seedUtxo,
       breakerPrefixBytes: 2,
       canaryPolicyId: testCanaryPolicyId,
       roverVersion: 1,
@@ -365,12 +380,13 @@ async function createFundedWallet(
     expect(treasuryAfter - treasuryBefore).toBe(1_000_000n);
 
     // -------------------------------------------------------------------------
-    // (4) Rover: moves with canary, FAILS without canary, FAILS when paused,
-    //     and FAILS when BROKEN token is referenced.
+    // (4) Rover: moves with ALIVE + canary, FAILS without canary, FAILS without
+    //     ALIVE, FAILS when paused, and FAILS once collision burns ALIVE.
     // -------------------------------------------------------------------------
     const move1 = await adminContract.moveRover({
       roverUtxo: roverUtxo0!,
       emergencySettingsUtxo: emInitial.utxo,
+      breakerAliveUtxo: aliveUtxo!,
       canaryUtxo: canaryUtxo!,
       dx: 1,
       dy: 0,
@@ -388,12 +404,24 @@ async function createFundedWallet(
       adminContract.moveRover({
         roverUtxo: roverUtxo1!,
         emergencySettingsUtxo: emInitial.utxo,
+        breakerAliveUtxo: aliveUtxo!,
         dx: 0,
         dy: 1,
       }),
     ).rejects.toThrow();
 
-    // Activate Emergency Pause window -> moveRover MUST fail even with canary
+    // Missing ALIVE reference input MUST fail script evaluation
+    await expect(
+      adminContract.moveRover({
+        roverUtxo: roverUtxo1!,
+        emergencySettingsUtxo: emInitial.utxo,
+        canaryUtxo: canaryUtxo!,
+        dx: 0,
+        dy: 1,
+      }),
+    ).rejects.toThrow();
+
+    // Activate Emergency Pause window -> moveRover MUST fail even with ALIVE + canary
     const setPauseWindow = async (pausedAt: number, pauseUntil: number) => {
       const prop = await emSettings.proposePauseWindow(
         { pausedAt, pauseUntil },
@@ -415,17 +443,19 @@ async function createFundedWallet(
       adminContract.moveRover({
         roverUtxo: roverUtxo1!,
         emergencySettingsUtxo: emPaused.utxo,
+        breakerAliveUtxo: aliveUtxo!,
         canaryUtxo: canaryUtxo!,
         dx: 0,
         dy: 1,
       }),
     ).rejects.toThrow();
 
-    // Unpause -> Rover moves again when canary is present
+    // Unpause -> Rover moves again when ALIVE + canary are present
     const emUnpaused = await setPauseWindow(0, 0);
     const move2 = await adminContract.moveRover({
       roverUtxo: roverUtxo1!,
       emergencySettingsUtxo: emUnpaused.utxo,
+      breakerAliveUtxo: aliveUtxo!,
       canaryUtxo: canaryUtxo!,
       dx: 0,
       dy: 1,
@@ -438,29 +468,25 @@ async function createFundedWallet(
     expect(roverUtxo2).toBeDefined();
     expect(decodeRoverState(roverUtxo2!.output.plutusData!)).toMatchObject({ x: 1, y: 1 });
 
-    // Trigger Breaker(2) collision -> mint BROKEN -> moveRover referencing BROKEN MUST fail
+    // Trigger Breaker(2) collision -> spend ALIVE UTxO and burn -1 ALIVE ->
+    // ALIVE no longer exists and moveRover MUST fail
     const collision = findBreakerCollision(2);
     const breakBuilt = await adminContract.breakProtocol({
       firstHex: collision.firstHex,
       secondHex: collision.secondHex,
+      aliveUtxo: aliveUtxo!,
     });
     const breakTx = await signAndSubmit(breakBuilt);
     await waitForTx(provider, breakTx, admin.address);
 
-    const brokenUtxo = (
-      await provider.fetchAddressUTxOs(
-        adminContract.breaker.address,
-        adminContract.breaker.brokenUnit,
-      )
-    ).find((u) => u.input.txHash === breakTx);
-    expect(brokenUtxo).toBeDefined();
+    const aliveAfterBreak = await adminContract.findBreakerAliveUtxo();
+    expect(aliveAfterBreak).toBeUndefined();
 
     await expect(
       adminContract.moveRover({
         roverUtxo: roverUtxo2!,
         emergencySettingsUtxo: emUnpaused.utxo,
         canaryUtxo: canaryUtxo!,
-        brokenUtxo: brokenUtxo!,
         dx: -1,
         dy: 0,
       }),

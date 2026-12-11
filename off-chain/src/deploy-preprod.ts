@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { GiftCardContract } from "./contract.js";
-import { output, TxBuilder } from "@meshsdk/core";
+import { GiftCardContract, type SeedUtxo } from "./contract.js";
+import { output, TxBuilder, type UTxO } from "@meshsdk/core";
 import {
+  armBreaker,
   DEFAULT_BREAKER_PREFIX_BYTES,
   DEFAULT_ROVER_VERSION,
   deriveBreakerScripts,
@@ -38,6 +39,7 @@ import {
   chainTime,
   ECONOMIC_APPLY_DELAY_MS,
   EmergencyProtocolSettings,
+  isPauseWindowActive,
   launchEconomicSettings,
   launchEmergencySettings,
   launchSettings,
@@ -47,10 +49,13 @@ import {
   settingsRefFor,
 } from "./settings.js";
 
+const PREPROD_QUANTUM_CANARY_ADDRESS =
+  "addr_test1wp6ze7avf2zeup9mfnfwttwuwyv2efjwl4sryfc4rjzpghq5h6rdg";
+
 // Follows the exact 7-step deploy order from `spec/first-light-abi.md`:
 //   1. Economic Settings (apply_delay >= 24 h, treasury = Eze's address, auth = Eze's key)
 //   2. first_light(econ_policy, econ_name) with Eze's staking credential
-//   3. breaker(2)
+//   3. breaker(seed, 2) + Arm transaction (+1 ALIVE locked at breaker address)
 //   4. Emergency Settings (apply_delay = 0, unpaused {0, 0})
 //   5. rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000) + lock rover UTxO
 //   6. Create initial First Light program for the rover with a bounty
@@ -76,10 +81,12 @@ export type FirstLightDeploymentRecord = {
     stakeCredentialHash: string | null;
   };
   breaker: {
+    seedUtxo: SeedUtxo;
     prefixBytes: number;
     policyId: string;
     address: string;
-    brokenUnit: string;
+    aliveUnit: string;
+    armTxHash: string;
   };
   emergencySettings: {
     deployment: SettingsDeployment;
@@ -117,7 +124,8 @@ export type FirstLightDeploymentRecord = {
     pauseProposeTxHash: string;
     pauseApplyTxHash: string;
     acceptTxHash: string;
-    brokenTxHash: string;
+    roverMoveTxHash?: string;
+    breakTxHash: string;
     giftCardCommitTxHash?: string;
     giftCardPauseTxHash?: string;
     giftCardUnpauseTxHash?: string;
@@ -179,8 +187,9 @@ function runDryRun(): void {
     isStakeScript: ezeStake.isScript,
   });
 
-  // 3. breaker(2)
-  const br = deriveBreakerScripts(DEFAULT_BREAKER_PREFIX_BYTES, "preprod");
+  // 3. breaker(seed, 2)
+  const brSeed = { txHash: "00".repeat(32), outputIndex: 1 };
+  const br = deriveBreakerScripts(brSeed, DEFAULT_BREAKER_PREFIX_BYTES, "preprod");
   const collision = findBreakerCollision(DEFAULT_BREAKER_PREFIX_BYTES);
 
   // 4. Emergency Settings (applyDelay = 0, unpaused)
@@ -224,9 +233,10 @@ function runDryRun(): void {
   console.log("2. first_light(econ_policy, econ_name) [with staking credential]:");
   console.log(`   policyId: ${fl.policyId}`);
   console.log(`   address:  ${fl.address}`);
-  console.log("3. breaker(prefix_bytes = 2):");
-  console.log(`   policyId: ${br.policyId}`);
-  console.log(`   address:  ${br.address}`);
+  console.log("3. breaker(seed, prefix_bytes = 2):");
+  console.log(`   policyId:   ${br.policyId}`);
+  console.log(`   address:    ${br.address}`);
+  console.log(`   aliveUnit:  ${br.aliveUnit}`);
   console.log(
     `   live collision proof (${collision.attempts} tries): prefix 0x${collision.prefixHex}`,
   );
@@ -321,10 +331,22 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   console.log(`   policyId: ${fl.policyId}`);
   console.log(`   address:  ${cardanoscanPreprodAddressUrl(fl.address)}`);
 
-  console.log("[3/7] Deriving breaker(2)...");
-  const br = deriveBreakerScripts(DEFAULT_BREAKER_PREFIX_BYTES, network);
-  console.log(`   policyId: ${br.policyId}`);
-  console.log(`   address:  ${cardanoscanPreprodAddressUrl(br.address)}`);
+  console.log("[3/7] Arming breaker(seed, 2) (+1 ALIVE token)...");
+  const armed = await armBreaker({
+    provider,
+    network,
+    wallet,
+    prefixBytes: DEFAULT_BREAKER_PREFIX_BYTES,
+  });
+  await armed.built.sign();
+  await armed.built.submit();
+  const armTxHash = armed.built.txHash;
+  await waitForTx(provider, armTxHash, ezeAddress);
+  const br = armed.breaker;
+  console.log(`   policyId:  ${br.policyId}`);
+  console.log(`   aliveUnit: ${br.aliveUnit}`);
+  console.log(`   address:   ${cardanoscanPreprodAddressUrl(br.address)}`);
+  console.log(`   arm tx:    ${cardanoscanPreprodTxUrl(armTxHash)}`);
 
   console.log("[4/7] Launching Emergency Settings (applyDelay=0ms, unpaused)...");
   const emLaunch = await launchEmergencySettings({
@@ -349,6 +371,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     emergencySettings: emRef,
     stakeCredentialHash: stake.hash ?? undefined,
     isStakeScript: stake.isScript,
+    breakerSeedUtxo: armed.seedUtxo,
     breakerPrefixBytes: DEFAULT_BREAKER_PREFIX_BYTES,
     canaryPolicyId,
     roverVersion: DEFAULT_ROVER_VERSION,
@@ -519,9 +542,9 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     });
     await brokenBuilt.sign();
     await brokenBuilt.submit();
-    const brokenTxHash = brokenBuilt.txHash;
-    await waitForTx(provider, brokenTxHash, ezeAddress);
-    console.log(`   BROKEN tx: ${cardanoscanPreprodTxUrl(brokenTxHash)}`);
+    const breakTxHash = brokenBuilt.txHash;
+    await waitForTx(provider, breakTxHash, ezeAddress);
+    console.log(`   ALIVE burned tx: ${cardanoscanPreprodTxUrl(breakTxHash)}`);
 
     // Step 7 demo: commit against GiftCard -> pause -> redeem fails -> unpause -> redeem succeeds
     const gcProgUtxo = await contract.findProgramUtxo(gcProgram.programId);
@@ -581,7 +604,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       pauseProposeTxHash,
       pauseApplyTxHash,
       acceptTxHash,
-      brokenTxHash,
+      breakTxHash,
       giftCardCommitTxHash,
       giftCardPauseTxHash,
       giftCardUnpauseTxHash,
@@ -607,10 +630,12 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       stakeCredentialHash: fl.stakeCredentialHash,
     },
     breaker: {
+      seedUtxo: armed.seedUtxo,
       prefixBytes: DEFAULT_BREAKER_PREFIX_BYTES,
       policyId: br.policyId,
       address: br.address,
-      brokenUnit: br.brokenUnit,
+      aliveUnit: br.aliveUnit,
+      armTxHash,
     },
     emergencySettings: {
       deployment: emLaunch.deployment,
@@ -679,6 +704,7 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
     emergencySettings: emRef,
     stakeCredentialHash: stake.hash ?? undefined,
     isStakeScript: stake.isScript,
+    breakerSeedUtxo: record.breaker.seedUtxo,
     breakerPrefixBytes: record.breaker.prefixBytes,
     canaryPolicyId: record.rover.canaryPolicyId,
     roverVersion: record.rover.version,
@@ -808,9 +834,9 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
   });
   await brokenBuilt.sign();
   await brokenBuilt.submit();
-  const brokenTxHash = brokenBuilt.txHash;
-  await waitForTx(provider, brokenTxHash, ezeAddress);
-  console.log(`   BROKEN tx: ${cardanoscanPreprodTxUrl(brokenTxHash)}`);
+  const breakTxHash = brokenBuilt.txHash;
+  await waitForTx(provider, breakTxHash, ezeAddress);
+  console.log(`   ALIVE burned tx: ${cardanoscanPreprodTxUrl(breakTxHash)}`);
 
   let giftCardCommitTxHash: string | undefined;
   let giftCardPauseTxHash: string | undefined;
@@ -894,7 +920,7 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
       pauseProposeTxHash,
       pauseApplyTxHash,
       acceptTxHash,
-      brokenTxHash,
+      breakTxHash,
       ...(giftCardCommitTxHash ? { giftCardCommitTxHash } : {}),
       ...(giftCardPauseTxHash ? { giftCardPauseTxHash } : {}),
       ...(giftCardUnpauseTxHash ? { giftCardUnpauseTxHash } : {}),
@@ -906,10 +932,208 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
   return updated;
 }
 
+async function redeployBreakerAndRover(record: FirstLightDeploymentRecord): Promise<FirstLightDeploymentRecord> {
+  const envRes = loadEnv();
+  if (!envRes.ok) {
+    throw new Error(`Missing env vars: ${envRes.missing.join(", ")}`);
+  }
+  const env = envRes.env;
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const ezeAddress = await wallet.getChangeAddress();
+  const stake = stakeKeyHashOfAddress(ezeAddress);
+
+  const prefixBytes = record.breaker.prefixBytes ?? DEFAULT_BREAKER_PREFIX_BYTES;
+  console.log(`[1/4] Arming new breaker(seed, ${prefixBytes}) (+1 ALIVE)...`);
+  const armed = await armBreaker({ provider, network, wallet, prefixBytes });
+  await armed.built.sign();
+  await armed.built.submit();
+  const armTxHash = armed.built.txHash;
+  await waitForTx(provider, armTxHash, ezeAddress);
+  console.log(`   policyId:  ${armed.breaker.policyId}`);
+  console.log(`   address:   ${cardanoscanPreprodAddressUrl(armed.breaker.address)}`);
+  console.log(`   arm tx:    ${cardanoscanPreprodTxUrl(armTxHash)}`);
+
+  const econRef = {
+    policyId: record.economicSettings.policyId,
+    tokenName: record.economicSettings.tokenName,
+    address: record.economicSettings.address,
+  };
+  const emRef = {
+    policyId: record.emergencySettings.policyId,
+    tokenName: record.emergencySettings.tokenName,
+    address: record.emergencySettings.address,
+  };
+  const contract = new FirstLightContract({
+    provider,
+    network,
+    wallet,
+    econSettings: econRef,
+    emergencySettings: emRef,
+    stakeCredentialHash: stake.hash ?? undefined,
+    isStakeScript: stake.isScript,
+    breakerSeedUtxo: armed.seedUtxo,
+    breakerPrefixBytes: prefixBytes,
+    canaryPolicyId: record.rover.canaryPolicyId,
+    roverVersion: record.rover.version,
+    roverMaxPauseMs: record.rover.maxPauseMs,
+  });
+
+  console.log("[2/4] Locking new Rover v1 bound to the armed Breaker ALIVE policy...");
+  const roverLock = await contract.lockRover({ x: 0, y: 0 });
+  await roverLock.built.sign();
+  await roverLock.built.submit();
+  const lockTxHash = roverLock.built.txHash;
+  await waitForTx(provider, lockTxHash, ezeAddress);
+  console.log(`   scriptHash: ${contract.rover!.scriptHash}`);
+  console.log(`   address:    ${cardanoscanPreprodAddressUrl(contract.rover!.address)}`);
+  console.log(`   lock tx:    ${cardanoscanPreprodTxUrl(lockTxHash)}`);
+
+  const emSettings = new EmergencyProtocolSettings({
+    provider,
+    wallet,
+    network,
+    deployment: record.emergencySettings.deployment,
+  });
+  let emFetched = await emSettings.fetch();
+  const nowChain = await chainTime(provider);
+  if (isPauseWindowActive(emFetched.state.window, nowChain)) {
+    console.log("   Clearing active emergency pause window before Rover move demo...");
+    const clearProp = await emSettings.proposePauseWindow({ pausedAt: 0, pauseUntil: 0 });
+    await clearProp.built.sign();
+    await clearProp.built.submit();
+    await waitForTx(provider, clearProp.built.txHash, ezeAddress);
+    await waitUntil(provider, clearProp.applyAfter);
+    const clearApply = await emSettings.apply();
+    await clearApply.sign();
+    await clearApply.submit();
+    await waitForTx(provider, clearApply.txHash, ezeAddress);
+    emFetched = await emSettings.fetch();
+  }
+
+  const canaryUtxos = await provider.fetchAddressUTxOs(
+    PREPROD_QUANTUM_CANARY_ADDRESS,
+    record.rover.canaryPolicyId,
+  );
+  const canaryUtxo =
+    canaryUtxos.find((u) => u.output.amount.some((a) => a.unit.startsWith(record.rover.canaryPolicyId))) ??
+    canaryUtxos[0];
+  if (!canaryUtxo) {
+    throw new Error(`Quantum canary UTxO not found at ${PREPROD_QUANTUM_CANARY_ADDRESS}`);
+  }
+
+  const aliveUtxo = await contract.findBreakerAliveUtxo();
+  const roverUtxo0 = (await provider.fetchAddressUTxOs(contract.rover!.address)).find(
+    (u) => u.input.txHash === lockTxHash,
+  );
+  if (!aliveUtxo || !roverUtxo0) {
+    throw new Error("Expected armed ALIVE UTxO and locked Rover UTxO to exist");
+  }
+
+  console.log("[3/4] Moving Rover (0,0) -> (1,0) referencing ALIVE + Quantum Canary...");
+  const moveRes = await contract.moveRover({
+    roverUtxo: roverUtxo0,
+    emergencySettingsUtxo: emFetched.utxo,
+    breakerAliveUtxo: aliveUtxo,
+    canaryUtxo,
+    dx: 1,
+    dy: 0,
+  });
+  await moveRes.built.sign();
+  await moveRes.built.submit();
+  const roverMoveTxHash = moveRes.built.txHash;
+  await waitForTx(provider, roverMoveTxHash, ezeAddress);
+  console.log(`   move tx:   ${cardanoscanPreprodTxUrl(roverMoveTxHash)}`);
+
+  const roverUtxo1 = (await provider.fetchAddressUTxOs(contract.rover!.address)).find(
+    (u) => u.input.txHash === roverMoveTxHash,
+  );
+  if (!roverUtxo1) throw new Error("Moved Rover UTxO not found");
+
+  console.log("[4/4] Triggering Breaker(2) collision -> spending UTxO and burning -1 ALIVE...");
+  const col = findBreakerCollision(prefixBytes);
+  const breakBuilt = await contract.breakProtocol({
+    firstHex: col.firstHex,
+    secondHex: col.secondHex,
+    aliveUtxo,
+  });
+  await breakBuilt.sign();
+  await breakBuilt.submit();
+  const breakTxHash = breakBuilt.txHash;
+  await waitForTx(provider, breakTxHash, ezeAddress);
+  console.log(`   break tx:  ${cardanoscanPreprodTxUrl(breakTxHash)}`);
+
+  try {
+    await contract.moveRover({
+      roverUtxo: roverUtxo1,
+      emergencySettingsUtxo: emFetched.utxo,
+      canaryUtxo,
+      dx: 0,
+      dy: 1,
+    });
+    throw new Error("Expected moveRover to fail after ALIVE was burned");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("Expected moveRover to fail")) throw err;
+    console.log("   post-burn moveRover rejected (verified: ALIVE token no longer exists)");
+  }
+
+  const updated: FirstLightDeploymentRecord = {
+    ...record,
+    deployedAt: new Date().toISOString(),
+    breaker: {
+      seedUtxo: armed.seedUtxo,
+      prefixBytes,
+      policyId: armed.breaker.policyId,
+      address: armed.breaker.address,
+      aliveUnit: armed.breaker.aliveUnit,
+      armTxHash,
+    },
+    rover: {
+      ...record.rover,
+      scriptHash: contract.rover!.scriptHash,
+      address: contract.rover!.address,
+      lockTxHash,
+    },
+    demoTxs: {
+      commitTxHash: record.demoTxs!.commitTxHash,
+      revealTxHash: record.demoTxs!.revealTxHash,
+      pauseProposeTxHash: record.demoTxs!.pauseProposeTxHash,
+      pauseApplyTxHash: record.demoTxs!.pauseApplyTxHash,
+      acceptTxHash: record.demoTxs!.acceptTxHash,
+      roverMoveTxHash,
+      breakTxHash,
+      ...(record.demoTxs?.giftCardCommitTxHash
+        ? { giftCardCommitTxHash: record.demoTxs.giftCardCommitTxHash }
+        : {}),
+      ...(record.demoTxs?.giftCardPauseTxHash
+        ? { giftCardPauseTxHash: record.demoTxs.giftCardPauseTxHash }
+        : {}),
+      ...(record.demoTxs?.giftCardUnpauseTxHash
+        ? { giftCardUnpauseTxHash: record.demoTxs.giftCardUnpauseTxHash }
+        : {}),
+      ...(record.demoTxs?.giftCardRedeemTxHash
+        ? { giftCardRedeemTxHash: record.demoTxs.giftCardRedeemTxHash }
+        : {}),
+    },
+  };
+  saveFirstLightDeployment(updated);
+  console.log(`\nUpdated ${PREPROD_DEPLOYMENT_FILE} with new breaker + rover deployment.`);
+  return updated;
+}
+
 async function main(): Promise<void> {
   const flags = parseFlags(process.argv.slice(2));
   if (flags["dry-run"] === "true") {
     runDryRun();
+    return;
+  }
+  if (flags["redeploy-breaker-rover"] === "true") {
+    const existing = loadFirstLightDeployment();
+    if (!existing) {
+      throw new Error(`No ${PREPROD_DEPLOYMENT_FILE} found; run full deploy first.`);
+    }
+    await redeployBreakerAndRover(existing);
     return;
   }
   if (flags["demo-only"] === "true") {

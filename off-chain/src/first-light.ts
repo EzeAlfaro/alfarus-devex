@@ -5,6 +5,7 @@ import {
   deserializeAddress,
   deserializeDatum,
   guard,
+  integer,
   mConStr,
   mConStr0,
   mConStr1,
@@ -15,6 +16,7 @@ import {
   networkConfig,
   type NetworkInput,
   output,
+  outputReference,
   referenceInput,
   resolveScriptHash,
   scriptAddress,
@@ -32,10 +34,11 @@ import {
   findValidator,
   type GiftCardProvider,
   LANGUAGE_VERSION,
+  type SeedUtxo,
   type SettingsRef,
 } from "./contract.js";
 import {
-  BROKEN_TOKEN_NAME_HEX,
+  ALIVE_TOKEN_NAME_HEX,
   computeProgramId,
   normalizeHex,
   programNftNameHex,
@@ -102,11 +105,13 @@ export type FirstLightScripts = {
 };
 
 export type BreakerScripts = {
+  seedUtxo: SeedUtxo;
+  prefixBytes: number;
   mintScript: string;
   spendScript: string;
   policyId: string;
   address: string;
-  brokenUnit: string;
+  aliveUnit: string;
 };
 
 export type RoverScripts = {
@@ -185,24 +190,79 @@ export function deriveFirstLightScripts(
   };
 }
 
-/** Derive `breaker(prefix_bytes)` scripts, policyId, and address. */
+/** Derive `breaker(seed, prefix_bytes)` scripts, policyId, and address. */
 export function deriveBreakerScripts(
+  seedUtxo: SeedUtxo,
   prefixBytes = DEFAULT_BREAKER_PREFIX_BYTES,
   network: NetworkInput = "preprod",
   blueprint: Blueprint | null = bundledBlueprint,
 ): BreakerScripts {
   const { breakerMint, breakerSpend } = getFirstLightValidators(blueprint);
-  const mintScript = applyParamsToScript(breakerMint, [prefixBytes]);
-  const spendScript = applyParamsToScript(breakerSpend, [prefixBytes]);
+  const seed = outputReference(normalizeHex(seedUtxo.txHash), seedUtxo.outputIndex);
+  const prefix = integer(prefixBytes);
+  const mintScript = applyParamsToScript(breakerMint, [seed, prefix], "JSON");
+  const spendScript = applyParamsToScript(breakerSpend, [seed, prefix], "JSON");
   const policyId = resolveScriptHash(mintScript, LANGUAGE_VERSION);
   const builder = new TxBuilder({ network });
   return {
+    seedUtxo: {
+      txHash: normalizeHex(seedUtxo.txHash),
+      outputIndex: seedUtxo.outputIndex,
+    },
+    prefixBytes,
     mintScript,
     spendScript,
     policyId,
     address: builder.scriptAddress({ code: spendScript, version: LANGUAGE_VERSION }),
-    brokenUnit: policyId + BROKEN_TOKEN_NAME_HEX,
+    aliveUnit: policyId + ALIVE_TOKEN_NAME_HEX,
   };
+}
+
+/**
+ * Arm the one-shot `breaker(seed, prefix_bytes)` canary: spends `seed` UTxO,
+ * mints `+1 ALIVE` (`Arm = Constr 0 []`), and locks it (with ADA only) at the
+ * breaker script address.
+ */
+export async function armBreaker(input: {
+  provider: GiftCardProvider;
+  network: NetworkInput;
+  wallet: TxWallet;
+  prefixBytes?: number;
+  lockLovelace?: bigint;
+  blueprint?: Blueprint | null;
+}): Promise<{ built: BuiltTx; breaker: BreakerScripts; seedUtxo: SeedUtxo }> {
+  const builder = new TxBuilder({ network: input.network, provider: input.provider });
+  const { utxos } = await builder.readPayer(input.wallet);
+  const seed = utxos[0];
+  if (seed === undefined) throw new Error("No UTxOs found in wallet to arm Breaker");
+
+  const seedUtxo: SeedUtxo = { txHash: seed.txHash, outputIndex: seed.outputIndex };
+  const breaker = deriveBreakerScripts(
+    seedUtxo,
+    input.prefixBytes ?? DEFAULT_BREAKER_PREFIX_BYTES,
+    input.network,
+    input.blueprint,
+  );
+  const built = await builder.build(
+    [
+      output({
+        address: breaker.address,
+        value: {
+          lovelace: input.lockLovelace ?? 2_000_000n,
+          [breaker.aliveUnit]: 1n,
+        },
+        label: "breakerAlive",
+      }),
+      mint.plutus({
+        script: { code: breaker.mintScript, version: LANGUAGE_VERSION },
+        redeemer: { data: mConStr0([]) }, // Arm = Constr 0 []
+        assets: { [ALIVE_TOKEN_NAME_HEX]: 1n },
+      }),
+      spend.pubKey({ utxo: seed, label: "breakerSeed" }),
+    ],
+    { payer: input.wallet },
+  );
+  return { built, breaker, seedUtxo };
 }
 
 /**
@@ -417,6 +477,7 @@ export type FirstLightContractInput = {
   emergencySettings?: SettingsRef;
   stakeCredentialHash?: string;
   isStakeScript?: boolean;
+  breakerSeedUtxo?: SeedUtxo;
   breakerPrefixBytes?: number;
   canaryPolicyId?: string;
   roverVersion?: number;
@@ -425,7 +486,7 @@ export type FirstLightContractInput = {
 
 export class FirstLightContract {
   readonly scripts: FirstLightScripts;
-  readonly breaker: BreakerScripts;
+  readonly breaker: BreakerScripts | null;
   readonly rover: RoverScripts | null;
   readonly econSettings: SettingsRef;
   readonly emergencySettings?: SettingsRef;
@@ -444,22 +505,26 @@ export class FirstLightContract {
       stakeCredentialHash: input.stakeCredentialHash,
       isStakeScript: input.isStakeScript,
     });
-    this.breaker = deriveBreakerScripts(
-      input.breakerPrefixBytes ?? DEFAULT_BREAKER_PREFIX_BYTES,
-      input.network,
-    );
-    this.rover = input.emergencySettings
-      ? deriveRoverScripts(
-          {
-            version: input.roverVersion ?? DEFAULT_ROVER_VERSION,
-            emergencySettings: input.emergencySettings,
-            breakerPolicyId: this.breaker.policyId,
-            canaryPolicyId: input.canaryPolicyId ?? PREPROD_QUANTUM_CANARY_POLICY,
-            maxPauseMs: input.roverMaxPauseMs ?? ROVER_MAX_PAUSE_MS,
-          },
+    this.breaker = input.breakerSeedUtxo
+      ? deriveBreakerScripts(
+          input.breakerSeedUtxo,
+          input.breakerPrefixBytes ?? DEFAULT_BREAKER_PREFIX_BYTES,
           input.network,
         )
       : null;
+    this.rover =
+      input.emergencySettings && this.breaker
+        ? deriveRoverScripts(
+            {
+              version: input.roverVersion ?? DEFAULT_ROVER_VERSION,
+              emergencySettings: input.emergencySettings,
+              breakerPolicyId: this.breaker.policyId,
+              canaryPolicyId: input.canaryPolicyId ?? PREPROD_QUANTUM_CANARY_POLICY,
+              maxPauseMs: input.roverMaxPauseMs ?? ROVER_MAX_PAUSE_MS,
+            },
+            input.network,
+          )
+        : null;
   }
 
   /** Align a POSIX ms timestamp down to the exact slot boundary used by Plutus. */
@@ -963,31 +1028,51 @@ export class FirstLightContract {
     return { built };
   }
 
+  /** Fetch the armed `ALIVE` UTxO at `this.breaker.address`, if still unburned. */
+  async findBreakerAliveUtxo(): Promise<UTxO | undefined> {
+    if (!this.breaker) {
+      throw new Error("Breaker scripts require breakerSeedUtxo in FirstLightContract");
+    }
+    const utxos = await this.provider.fetchAddressUTxOs(
+      this.breaker.address,
+      this.breaker.aliveUnit,
+    );
+    return utxos[0];
+  }
+
   /**
-   * Breaker trigger: present a `blake2b_256` prefix collision `(firstHex, secondHex)`
-   * to mint `+1 BROKEN` locked permanently at `this.breaker.address`.
+   * Breaker trigger: spend the armed `ALIVE` UTxO at `this.breaker.address` with
+   * a `blake2b_256` prefix collision `Proof(first, second)` and burn `-1 ALIVE`
+   * (`Break = Constr 1 []`). Once burned, any consumer requiring `ALIVE` freezes.
    */
   async breakProtocol(params: {
     firstHex: string;
     secondHex: string;
-    lockLovelace?: bigint;
+    aliveUtxo?: UTxO;
   }): Promise<BuiltTx> {
+    if (!this.breaker) {
+      throw new Error("Breaker scripts require breakerSeedUtxo in FirstLightContract");
+    }
+    const aliveUtxo = params.aliveUtxo ?? (await this.findBreakerAliveUtxo());
+    if (!aliveUtxo) {
+      throw new Error(
+        `Breaker ALIVE UTxO not found at ${this.breaker.address} (already burned or not armed yet)`,
+      );
+    }
     return this.builder.build(
       [
-        mint.plutus({
-          script: { code: this.breaker.mintScript, version: LANGUAGE_VERSION },
+        spend.plutus({
+          utxo: aliveUtxo,
+          script: { code: this.breaker.spendScript, version: LANGUAGE_VERSION },
           redeemer: {
             data: mConStr0([normalizeHex(params.firstHex), normalizeHex(params.secondHex)]),
           },
-          assets: { [BROKEN_TOKEN_NAME_HEX]: 1n },
+          label: "breakerAlive",
         }),
-        output({
-          address: this.breaker.address,
-          value: {
-            lovelace: params.lockLovelace ?? 2_000_000n,
-            [this.breaker.brokenUnit]: 1n,
-          },
-          label: "brokenLock",
+        mint.plutus({
+          script: { code: this.breaker.mintScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr1([]) }, // Break = Constr 1 []
+          assets: { [ALIVE_TOKEN_NAME_HEX]: -1n },
         }),
       ],
       { payer: this.wallet },
@@ -1002,7 +1087,9 @@ export class FirstLightContract {
     lovelace?: bigint;
   }): Promise<{ built: BuiltTx; state: RoverStateData }> {
     if (!this.rover) {
-      throw new Error("Rover scripts require emergencySettings in FirstLightContract");
+      throw new Error(
+        "Rover scripts require emergencySettings and breakerSeedUtxo in FirstLightContract",
+      );
     }
     const { changeAddress } = await this.builder.readPayer(this.wallet);
     const state: RoverStateData = {
@@ -1025,20 +1112,22 @@ export class FirstLightContract {
   }
 
   /**
-   * Move the Rover `(dx, dy)` while referencing Emergency Settings, the live
-   * quantum canary UTxO, and optional BROKEN UTxO.
+   * Move the Rover `(dx, dy)` while referencing Emergency Settings, the
+   * breaker's armed `ALIVE` UTxO, and the live quantum canary UTxO.
    */
   async moveRover(params: {
     roverUtxo: UTxO;
     emergencySettingsUtxo: UTxO;
+    breakerAliveUtxo?: UTxO;
     canaryUtxo?: UTxO;
-    brokenUtxo?: UTxO;
     dx: number;
     dy: number;
     nowMs?: number;
   }): Promise<{ built: BuiltTx; nextState: RoverStateData }> {
     if (!this.rover) {
-      throw new Error("Rover scripts require emergencySettings in FirstLightContract");
+      throw new Error(
+        "Rover scripts require emergencySettings and breakerSeedUtxo in FirstLightContract",
+      );
     }
     const state = decodeRoverState(params.roverUtxo.output.plutusData!);
     const nextState: RoverStateData = {
@@ -1054,11 +1143,11 @@ export class FirstLightContract {
     const parts = [
       guard.pubKey({ keyHash: signerVkh }),
       referenceInput({ utxo: params.emergencySettingsUtxo, label: "emergencySettings" }),
+      ...(params.breakerAliveUtxo
+        ? [referenceInput({ utxo: params.breakerAliveUtxo, label: "breakerAlive" })]
+        : []),
       ...(params.canaryUtxo
         ? [referenceInput({ utxo: params.canaryUtxo, label: "canary" })]
-        : []),
-      ...(params.brokenUtxo
-        ? [referenceInput({ utxo: params.brokenUtxo, label: "broken" })]
         : []),
       spend.plutus({
         utxo: params.roverUtxo,

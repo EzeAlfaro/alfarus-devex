@@ -23,7 +23,7 @@ export const FIRST_LIGHT_VALIDATOR_NAMES = [
   "rover.rover.spend",
 ] as const;
 
-export const BROKEN_TOKEN_NAME_HEX = stringToHex("BROKEN"); // "42524f4b454e"
+export const ALIVE_TOKEN_NAME_HEX = stringToHex("ALIVE"); // "414c495645"
 
 export type CommitRecord = {
   commitId: string;

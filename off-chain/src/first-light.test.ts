@@ -68,7 +68,8 @@ describe("First Light off-chain ABI & blueprint", () => {
       const fl = deriveFirstLightScripts(econRef, "preprod", undefined, {
         stakeCredentialHash: stakeCred,
       });
-      const br = deriveBreakerScripts(2, "preprod");
+      const brSeed = { txHash: "00".repeat(32), outputIndex: 2 };
+      const br = deriveBreakerScripts(brSeed, 2, "preprod");
       const rv = deriveRoverScripts(
         {
           version: 1,
@@ -84,6 +85,7 @@ describe("First Light off-chain ABI & blueprint", () => {
       expect(deserializeAddress(fl.address).stakeCredentialHash).toBe(stakeCred);
       expect(br.policyId).toMatch(/^[0-9a-f]{56}$/);
       expect(br.address.startsWith("addr_test")).toBe(true);
+      expect(br.aliveUnit).toBe(br.policyId + "414c495645");
       expect(rv.scriptHash).toMatch(/^[0-9a-f]{56}$/);
       expect(rv.canaryPolicyId).toBe(PREPROD_QUANTUM_CANARY_POLICY);
       expect(rv.address.startsWith("addr_test")).toBe(true);
