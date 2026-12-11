@@ -110,12 +110,30 @@ describe("node env and provider resolution", () => {
     expect(createProvider(res.env.provider)).toBeInstanceOf(YaciProvider);
   });
 
-  it("reports missing provider and mnemonic cleanly", () => {
+  it("defaults to keyless Koios on preprod when no provider keys are set", () => {
+    const ro = loadReadOnlyEnv([]);
+    expect(ro.ok).toBe(true);
+    if (ro.ok) {
+      expect(ro.env.network).toBe("preprod");
+      expect(ro.env.provider).toEqual({
+        kind: "koios",
+        network: "preprod",
+        token: undefined,
+      });
+    }
+
     const res = loadEnv([]);
     expect(res.ok).toBe(false);
     if (res.ok) return;
+    expect(res.missing).toEqual(["MNEMONIC"]);
+  });
 
+  it("requires BLOCKFROST_API_KEY only when CHAIN_PROVIDER=blockfrost", () => {
+    process.env.CHAIN_PROVIDER = "blockfrost";
+    process.env.MNEMONIC = TEST_MNEMONIC;
+    const res = loadEnv([]);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
     expect(res.missing.some((m) => m.includes("BLOCKFROST_API_KEY"))).toBe(true);
-    expect(res.missing).toContain("MNEMONIC");
   });
 });

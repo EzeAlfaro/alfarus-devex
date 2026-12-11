@@ -11,7 +11,7 @@ This document records concrete developer-experience friction encountered while b
 | # | Area | Severity | Summary | Status in `alfarus-devex` |
 |---|------|----------|---------|---------------------------|
 | 1 | Network Defaults | High | `cardano-init` generates `.env` and `off-chain` defaults for `preview` instead of `preprod` | Switched default to `preprod` + added root `.env.example` |
-| 2 | Chain Provider Lock-in | High | `off-chain` template hardwires `DEMETER_API_KEY` and ignores official Blockfrost project IDs & keyless Koios | Added Blockfrost (`BLOCKFROST_API_KEY`) + Koios (`KOIOS_API_KEY` / `CHAIN_PROVIDER=koios`) |
+| 2 | Chain Provider Lock-in & Blockfrost Shutdown | High | `off-chain` template hardwires `DEMETER_API_KEY`, while Blockfrost closed new registrations; new devs get stuck without Koios | Made **keyless Koios** the default Preprod provider, with `BLOCKFROST_API_KEY` & `DEMETER_API_KEY` as optional fallbacks |
 | 3 | Missing Frontend Scaffold | Medium | `cardano-init` scaffolds `on-chain/`, `off-chain/`, and `devnet/`, with no `frontend/` role or browser dashboard | Added Vite + React + TS `frontend/` with `just frontend` |
 | 4 | Windows Toolchain & `Justfile` Ergonomics | High | Missing `aiken`/`just`/`yaci-devkit` binaries and POSIX-only shell syntax inside generated `Justfile`s | Documented workarounds + kept npm scripts directly runnable |
 | 5 | Blueprint Coupling & `@contracts-library/meshjs` `minUtxoLovelace` | Medium | `launchParts` defaults `minUtxoLovelace` to `1_500_000n` (fails for `EconomicSettings` holding a Bech32 `Address`: needs `1_508_500` lovelace) | Passed `minUtxoLovelace: 2_500_000n` in `launchEconomicSettings` & `launchEmergencySettings` |
@@ -35,21 +35,18 @@ This document records concrete developer-experience friction encountered while b
 
 ---
 
-### 2. `off-chain` template hardwires Demeter (`DEMETER_API_KEY`) instead of Blockfrost or Koios
+### 2. `off-chain` template hardwires Demeter & onboarding docs assume Blockfrost (which closed new registrations)
 - **Observed behavior:**
   - `off-chain/.env.example` and `off-chain/src/node.ts` only accept `DEMETER_API_KEY` when `INDEXER_URL` is empty, constructing `https://${apiKey}.cardano-${network}.blockfrost-m1.demeter.run/api/v0`.
   - Passing an official Blockfrost project ID (`preprod...`) into `DEMETER_API_KEY` fails because `node.ts` interpolates it into a Demeter subdomain URL rather than calling `new BlockfrostProvider(projectId)`.
-  - There is no support for `KoiosProvider`, even though `@meshsdk/core` ships `KoiosProvider` out of the box and Koios Preprod works **without an API key** for read-only dashboards and lightweight testing.
+  - Meanwhile, **Blockfrost is shutting down and no longer accepts new registrations**, leaving developers who follow standard Cardano onboarding tutorials completely blocked unless they already know about **Koios**.
+  - There is zero out-of-the-box support for `KoiosProvider`, even though `@meshsdk/core` ships `KoiosProvider` and Koios Preprod works **free without any API key** (with optional free tokens at `https://koios.rest` for higher limits).
 - **Why it creates friction:**
-  - First-time Cardano builders almost universally grab a free **Blockfrost** project ID or test against **Koios** before provisioning a Demeter workspace. Requiring Demeter as the sole non-devnet path creates an unnecessary account/billing wall during onboarding.
+  - A developer starting from scratch today with `cardano-init` cannot get a Blockfrost key, hits a Demeter account/key wall, and has no working keyless Preprod path — stalling before their first transaction.
 - **Workaround implemented:**
-  - Refactored `off-chain/src/node.ts` (`loadEnv`, `loadReadOnlyEnv`, `createProvider`) to support:
-    1. `INDEXER_URL` → `YaciProvider` (local devnet seam preserved).
-    2. `BLOCKFROST_API_KEY` → official `BlockfrostProvider(projectId)`.
-    3. `KOIOS_API_KEY` or `CHAIN_PROVIDER=koios` → `KoiosProvider(network, token)`.
-    4. `DEMETER_API_KEY` → legacy Demeter URL fallback.
+  - Refactored `off-chain/src/node.ts` (`loadEnv`, `loadReadOnlyEnv`, `createProvider`) and `frontend/` to make **keyless Koios (`CHAIN_PROVIDER=koios`) the primary default** on Preprod, while still supporting existing `BLOCKFROST_API_KEY` and `DEMETER_API_KEY` users and preserving `INDEXER_URL` for Yaci DevKit.
 - **Recommended upstream fix:**
-  - Ship multi-provider resolution (`BLOCKFROST_API_KEY`, `KOIOS_API_KEY` / keyless Koios, `DEMETER_API_KEY`) in the default `cardano-init` MeshJS template.
+  - Make **keyless Koios** the default public provider in `cardano-init` and its generated `README.md` / `.env.example`, keeping Blockfrost and Demeter as secondary options for teams with existing keys.
 
 ---
 

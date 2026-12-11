@@ -256,8 +256,8 @@ export function App() {
                   }))
                 }
               >
-                <option value="koios">Koios Preprod (Keyless / Optional Bearer)</option>
-                <option value="blockfrost">Blockfrost Preprod (Project ID)</option>
+                <option value="koios">Koios Preprod (Primary · Free / Optional Token)</option>
+                <option value="blockfrost">Blockfrost Preprod (Existing Key Only)</option>
               </select>
             </div>
 

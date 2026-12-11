@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { GiftCardContract } from "./contract.js";
+import { output, TxBuilder } from "@meshsdk/core";
 import {
   DEFAULT_BREAKER_PREFIX_BYTES,
   DEFAULT_ROVER_VERSION,
@@ -9,10 +10,14 @@ import {
   deriveFirstLightScripts,
   deriveRoverScripts,
   FirstLightContract,
+  paymentKeyHashOfAddress,
   PREPROD_QUANTUM_CANARY_POLICY,
   PREPROD_QUANTUM_CANARY_UTXO,
   stakeKeyHashOfAddress,
 } from "./first-light.js";
+
+const DEFAULT_EZE_PREPROD_ADDRESS =
+  "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq";
 import {
   cardanoscanPreprodAddressUrl,
   cardanoscanPreprodTxUrl,
@@ -157,20 +162,21 @@ function runDryRun(): void {
     txHash: "00".repeat(32),
     outputIndex: 0,
   };
-  const zeroAuth = "11".repeat(28);
-  const sampleStake = "22".repeat(28);
+  const ezePaymentHash = paymentKeyHashOfAddress(DEFAULT_EZE_PREPROD_ADDRESS);
+  const ezeStake = stakeKeyHashOfAddress(DEFAULT_EZE_PREPROD_ADDRESS);
 
   // 1. Economic Settings (>= 24h applyDelay)
   const econDeployment: SettingsDeployment = {
     seedUtxo: zeroSeed,
-    authKeyHash: zeroAuth,
+    authKeyHash: ezePaymentHash,
     applyDelay: ECONOMIC_APPLY_DELAY_MS,
   };
   const econRef = settingsRefFor(econDeployment, 0);
 
-  // 2. first_light(econ_policy, econ_name) with staking credential
+  // 2. first_light(econ_policy, econ_name) with Eze's staking credential
   const fl = deriveFirstLightScripts(econRef, "preprod", undefined, {
-    stakeCredentialHash: sampleStake,
+    stakeCredentialHash: ezeStake.hash ?? undefined,
+    isStakeScript: ezeStake.isScript,
   });
 
   // 3. breaker(2)
@@ -180,7 +186,7 @@ function runDryRun(): void {
   // 4. Emergency Settings (applyDelay = 0, unpaused)
   const emDeployment: SettingsDeployment = {
     seedUtxo: { txHash: "00".repeat(32), outputIndex: 1 },
-    authKeyHash: zeroAuth,
+    authKeyHash: ezePaymentHash,
     applyDelay: 0,
   };
   const emRef = settingsRefFor(emDeployment, 0);
@@ -203,12 +209,15 @@ function runDryRun(): void {
   // 7. Gift card Settings (applyDelay = 0, auth = guardians)
   const gcDeployment: SettingsDeployment = {
     seedUtxo: { txHash: "00".repeat(32), outputIndex: 2 },
-    authKeyHash: zeroAuth,
+    authKeyHash: ezePaymentHash,
     applyDelay: 0,
   };
   const gcRef = settingsRefFor(gcDeployment, 0);
 
   console.log("=== First Light — Preprod Deploy Plan (Dry Run, ABI Order) ===");
+  console.log(`Eze treasury / auth: ${DEFAULT_EZE_PREPROD_ADDRESS}`);
+  console.log(`  paymentKeyHash:    ${ezePaymentHash}`);
+  console.log(`  stakeCredHash:     ${ezeStake.hash}`);
   console.log("1. Economic Settings (apply_delay = 86,400,000 ms / 24 h):");
   console.log(`   policyId: ${econRef.policyId}`);
   console.log(`   address:  ${econRef.address}`);
@@ -258,6 +267,28 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
 
   if (await topupOnDevnet(provider, ezeAddress, "10000")) {
     console.log(`Funded ${ezeAddress.slice(0, 20)}... from local devnet faucet.`);
+  }
+
+  // Ensure the wallet has at least 2 UTxOs (a clean pure-ADA collateral UTxO
+  // plus a spending UTxO) before building Plutus transactions.
+  const initialUtxos = await provider.fetchAddressUTxOs(ezeAddress);
+  if (initialUtxos.length === 0) {
+    throw new Error(
+      `Wallet ${ezeAddress} has 0 tADA on ${env.network}. ` +
+        "Fund it from the Preprod faucet before running live deploy.",
+    );
+  }
+  if (initialUtxos.length === 1) {
+    console.log("Splitting single faucet UTxO to create a dedicated 10 tADA collateral UTxO...");
+    const splitBuilder = new TxBuilder({ network, provider });
+    const splitTx = await splitBuilder.build(
+      [output({ address: ezeAddress, value: { lovelace: 10_000_000n } })],
+      { payer: wallet },
+    );
+    await splitTx.sign();
+    await splitTx.submit();
+    await waitForTx(provider, splitTx.txHash, ezeAddress);
+    console.log(`   split tx: ${cardanoscanPreprodTxUrl(splitTx.txHash)}`);
   }
 
   const feeBps = Number(flags["fee-bps"] ?? "250");
@@ -440,10 +471,14 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       deployment: emLaunch.deployment,
     });
     const nowChain = await chainTime(provider);
-    const prop = await emSettings.proposePauseWindow({
-      pausedAt: nowChain - 5_000,
-      pauseUntil: nowChain + 900_000,
-    });
+    const prop = await emSettings.proposePauseWindow(
+      {
+        pausedAt: nowChain - 5_000,
+        pauseUntil: nowChain + 900_000,
+      },
+      undefined,
+      60_000,
+    );
     await prop.built.sign();
     await prop.built.submit();
     const pauseProposeTxHash = prop.built.txHash;
@@ -503,7 +538,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     const giftCardCommitTxHash = gcCommit.built.txHash;
     await waitForTx(provider, giftCardCommitTxHash, ezeAddress);
 
-    const gcPropPause = await gcSettings.proposePaused(true);
+    const gcPropPause = await gcSettings.proposePaused(true, undefined, 60_000);
     await gcPropPause.built.sign();
     await gcPropPause.built.submit();
     await waitForTx(provider, gcPropPause.built.txHash, ezeAddress);
@@ -523,7 +558,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       console.log("   giftCard redeem rejected while paused (verified)");
     }
 
-    const gcPropUnpause = await gcSettings.proposePaused(false);
+    const gcPropUnpause = await gcSettings.proposePaused(false, undefined, 60_000);
     await gcPropUnpause.built.sign();
     await gcPropUnpause.built.submit();
     await waitForTx(provider, gcPropUnpause.built.txHash, ezeAddress);

@@ -104,12 +104,12 @@ function resolveProviderConfig(network: Network): {
     };
   }
 
-  if (blockfrostKey) {
-    return { provider: { kind: "blockfrost", projectId: blockfrostKey }, missing: [] };
-  }
-
   if (koiosKey) {
     return { provider: { kind: "koios", network, token: koiosKey }, missing: [] };
+  }
+
+  if (blockfrostKey) {
+    return { provider: { kind: "blockfrost", projectId: blockfrostKey }, missing: [] };
   }
 
   if (demeterKey) {
@@ -119,11 +119,11 @@ function resolveProviderConfig(network: Network): {
     };
   }
 
+  // Default to keyless Koios so new developers work out of the box without
+  // needing Blockfrost (whose new account registrations are closed) or Demeter.
   return {
-    provider: null,
-    missing: [
-      "BLOCKFROST_API_KEY or KOIOS_API_KEY (or CHAIN_PROVIDER=koios, or INDEXER_URL for local devnet)",
-    ],
+    provider: { kind: "koios", network, token: undefined },
+    missing: [],
   };
 }
 
