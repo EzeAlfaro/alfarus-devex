@@ -46,17 +46,28 @@ Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPR
 
 | Component | Policy ID / script hash | Address |
 |-----------|-------------------------|---------|
-| First Light (`first_light.{mint,spend}`) | `9e785e49e930080be4b23b49ea4bac0e66eee3c80ff8a26655ded0c0` | `addr_test1zz08shjfaycqszlykga5n6jt4s8xdmhreq8l3gnx2h0dpspwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hqjulmxa` |
+| First Light (`first_light.{mint,spend}`) | `a5d409c8f527110c7802424842374cac720b47f1ae19e874f2a87a79` | `addr_test1zzjagzwg75n3zrrcqfpyss3hfjk8yz687xhpn6r5725857fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0dq4h9` |
 | Breaker (`breaker`, `prefix_bytes = 2`) | `725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba9707` | `addr_test1wpe9ee6tqn82taymxg7ax65y4hjzss0ls3hyajc8ykafwpc3cdhw6` |
-| Rover v1 (`rover`, demo protocol) | `bee81e4dcee35ccb6e281cf0b29c0302ad21f1c8a87add2c5ed3a7cc` | `addr_test1wzlws8jdem34ejmw9qw0pv5uqvp26g03ez584hfvtmf60nqq0uhqw` |
-| Economic Settings (`apply_delay` 24 h, fee 2.5 %) | `eecad37d390992b5e29bcd372989dcafa6e57bf596026a05dc0ce748` | `addr_test1wrhv45ma8yye9d0zn0xnw2vfmjh6detm7ktqy6s9msxwwjqx59yff` |
-| Emergency Settings (`apply_delay` 0) | `28798ba652f4aed02340760f86c2a2481c3418e133024d88710c86be` | `addr_test1wq58nzax2t62a5prgpmqlpkz5fypcdqcuyesynvgwyxgd0scf0elz` |
-| Gift card Settings (template, unmodified) | `5510291ce9f5f26a5e1695c1664be3e3cdd3f535ad125daa4a129f88` | `addr_test1wp23q2gua86ly6j7z62uzejtu03um5l4xkk3yhd2fgfflzqd65220` |
+| Rover v1 (`rover`, demo protocol) | `f19821752603738ebc45297c96ff0acaa0c123bcba75ea7a45e17275` | `addr_test1wrcesgt4ycph8r4ug55he9hlpt92psfrhja8t6n6ghshyagaannal` |
+| Economic Settings (`apply_delay` 24 h, fee 2.5 %) | `224410065030b0a51b369f64cad1a9186c780b504a98f3282d92cec1` | `addr_test1wq3ygyqx2qctpfgmx60kfjk34yvxc7qt2p9f3ueg9kfvasgndhgpf` |
+| Emergency Settings (`apply_delay` 0) | `05ad005fc351ed9fddb45becd42ab573276098786abd9a0d25954123` | `addr_test1wqz66qzlcdg7m87ak3d7e4p2k4ejwcyc0p4tmxsdyk25zgcupadct` |
+| Gift card Settings (template, unmodified) | `96c31ae1dbe536d6632f7939e75557301f234d232ab958366c7f5aa3` | `addr_test1wztvxxhpm0jnd4nr9aunne642ucp7g6dyv4tjkpkd3l44gc6tqw7j` |
 | Quantum canary (external, cardanobikes v2) | `742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c` | `addr_test1wp6ze7avf2zeup9mfnfwttwuwyv2efjwl4sryfc4rjzpghq5h6rdg` |
 
-Demo on chain, step by step: commit → reveal → guardian pause → accept (hunter
-and treasury paid) → `BROKEN` minted → gift card frozen (redeem rejected) →
-unpaused → redeemed. Links in `docs/DEPLOY-PREPROD.md`.
+Demo on chain, step by step (preprod):
+
+| Step | Transaction |
+|------|-------------|
+| Commit (sealed finding) | [`68a8a8e8…09ba18`](https://preprod.cardanoscan.io/transaction/68a8a8e8cd3b3c3abd90b86e38b7b97816720803a87c609115b84d42c409ba18) |
+| Reveal | [`900e4613…356f89`](https://preprod.cardanoscan.io/transaction/900e46133e61527b059c04377d737522323d2d857044ffbce24082b562356f89) |
+| Guardian pause (propose / apply) | [`3756b3bd…d06902`](https://preprod.cardanoscan.io/transaction/3756b3bde84d3b1969ac71b60a7495b3f86278be4bf55b15151259f761d06902) / [`3acb7b33…9a0266`](https://preprod.cardanoscan.io/transaction/3acb7b3373adcb00ba86f61cd806dd26133fc12ef5fb8fd5fa72869d699a0266) |
+| Accept: hunter and treasury paid | [`bf7ffb92…da3359`](https://preprod.cardanoscan.io/transaction/bf7ffb9248a39f6da8d3f113806518160fda245c434e22d9613a2a9305da3359) |
+| `BROKEN` minted from a collision proof | [`8f8e1508…9dcdad`](https://preprod.cardanoscan.io/transaction/8f8e15082cdd08e00fa1d817c54819837904c41b0252a2d4b7f88ae7d39dcdad) |
+| Gift card (template): commit against it | [`52f2ab4b…f2dd91`](https://preprod.cardanoscan.io/transaction/52f2ab4b1a1a627b82c81f9d693eff9e5a9c0c41b2979d6abb15b01f4df2dd91) |
+| Gift card: guardians pause, redeem rejected | [`70f19987…feea1a`](https://preprod.cardanoscan.io/transaction/70f1998779e6e42a6a922c0b9390581af5f51179516631a0aba85bfcb2feea1a) |
+| Gift card: unpause, redeem succeeds | [`024156e2…d772c2`](https://preprod.cardanoscan.io/transaction/024156e2679e470436f02405dbf9acd5fda340e0bbf794cbd406fcfd6fd772c2) / [`901e6d24…b9aec9`](https://preprod.cardanoscan.io/transaction/901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9) |
+
+End-to-end tests on a Yaci DevKit devnet: [`docs/E2E-DEVNET.md`](docs/E2E-DEVNET.md).
 
 ## Quick start
 
