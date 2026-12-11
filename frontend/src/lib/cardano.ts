@@ -1,11 +1,12 @@
 import { blake2b } from "@noble/hashes/blake2b";
 import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils";
 
-export type ProviderKind = "koios" | "blockfrost";
+export type ProviderKind = "koios" | "demeter" | "blockfrost";
 
 export type ChainConfig = {
   provider: ProviderKind;
   blockfrostKey: string;
+  demeterKey: string;
   koiosKey: string;
   vaultAddress: string;
   emergencyAddress: string;
@@ -205,9 +206,20 @@ export function randomSaltHex(bytesLen = 32): string {
 export function defaultChainConfig(): ChainConfig {
   const envProvider = (import.meta.env.VITE_CHAIN_PROVIDER ?? "koios").toLowerCase();
   const blockfrostKey = import.meta.env.VITE_BLOCKFROST_API_KEY ?? "";
+  const demeterKey = import.meta.env.VITE_DEMETER_API_KEY ?? "";
+  let provider: ProviderKind = "koios";
+  if (envProvider === "demeter" || (demeterKey && envProvider !== "koios" && envProvider !== "blockfrost")) {
+    provider = "demeter";
+  } else if (
+    envProvider === "blockfrost" ||
+    (blockfrostKey && envProvider !== "koios" && envProvider !== "demeter")
+  ) {
+    provider = "blockfrost";
+  }
   return {
-    provider: blockfrostKey && envProvider !== "koios" ? "blockfrost" : "koios",
+    provider,
     blockfrostKey,
+    demeterKey,
     koiosKey: import.meta.env.VITE_KOIOS_API_KEY ?? "",
     vaultAddress: import.meta.env.VITE_FIRST_LIGHT_VAULT_ADDRESS ?? "",
     emergencyAddress: import.meta.env.VITE_FIRST_LIGHT_SETTINGS_ADDRESS ?? "",
@@ -217,16 +229,45 @@ export function defaultChainConfig(): ChainConfig {
   };
 }
 
-export async function fetchPreprodTip(config: ChainConfig): Promise<PreprodTip> {
+function blockfrostEndpoint(config: ChainConfig): {
+  kind: "blockfrost" | "demeter";
+  label: string;
+  baseUrl: string;
+  headers: Record<string, string>;
+} | null {
+  if (config.provider === "demeter") {
+    const key = config.demeterKey.trim();
+    if (!key) {
+      throw new Error("Demeter Preprod key (blockfrost1...) required when provider is Demeter");
+    }
+    return {
+      kind: "demeter",
+      label: "Demeter Preprod",
+      baseUrl: "https://cardano-preprod.blockfrost-m1.dmtr.host",
+      headers: { "dmtr-api-key": key },
+    };
+  }
   if (config.provider === "blockfrost") {
-    if (!config.blockfrostKey.trim()) {
+    const key = config.blockfrostKey.trim();
+    if (!key) {
       throw new Error("Blockfrost Preprod key required when provider is Blockfrost");
     }
-    const res = await fetch("https://cardano-preprod.blockfrost.io/api/v0/blocks/latest", {
-      headers: { project_id: config.blockfrostKey.trim() },
-    });
+    return {
+      kind: "blockfrost",
+      label: "Blockfrost Preprod",
+      baseUrl: "https://cardano-preprod.blockfrost.io/api/v0",
+      headers: { project_id: key },
+    };
+  }
+  return null;
+}
+
+export async function fetchPreprodTip(config: ChainConfig): Promise<PreprodTip> {
+  const bf = blockfrostEndpoint(config);
+  if (bf) {
+    const res = await fetch(`${bf.baseUrl}/blocks/latest`, { headers: bf.headers });
     if (!res.ok) {
-      throw new Error(`Blockfrost Preprod error (${res.status})`);
+      throw new Error(`${bf.label} error (${res.status})`);
     }
     const data = (await res.json()) as {
       height: number;
@@ -241,7 +282,7 @@ export async function fetchPreprodTip(config: ChainConfig): Promise<PreprodTip> 
       slotNo: data.slot,
       blockHash: data.hash,
       blockTimeIso: new Date(data.time * 1000).toISOString(),
-      provider: "blockfrost",
+      provider: bf.kind,
     };
   }
 
@@ -281,13 +322,14 @@ export async function fetchAddressUtxoCount(
     return { count: 0, totalLovelace: 0n, latestTxHash: null };
   }
 
-  if (config.provider === "blockfrost") {
+  const bf = blockfrostEndpoint(config);
+  if (bf) {
     const res = await fetch(
-      `https://cardano-preprod.blockfrost.io/api/v0/addresses/${encodeURIComponent(cleanAddr)}/utxos`,
-      { headers: { project_id: config.blockfrostKey.trim() } },
+      `${bf.baseUrl}/addresses/${encodeURIComponent(cleanAddr)}/utxos`,
+      { headers: bf.headers },
     );
     if (res.status === 404) return { count: 0, totalLovelace: 0n, latestTxHash: null };
-    if (!res.ok) throw new Error(`Blockfrost UTxO fetch failed (${res.status})`);
+    if (!res.ok) throw new Error(`${bf.label} UTxO fetch failed (${res.status})`);
     const utxos = (await res.json()) as Array<{
       tx_hash: string;
       amount: Array<{ unit: string; quantity: string }>;
@@ -329,12 +371,13 @@ export async function fetchAddressUtxoCount(
 export async function fetchQuantumCanaryStatus(
   config: ChainConfig,
 ): Promise<QuantumCanaryStatus> {
-  if (config.provider === "blockfrost" && config.blockfrostKey.trim()) {
+  if (config.provider === "demeter" || config.provider === "blockfrost") {
+    const bf = blockfrostEndpoint(config)!;
     const res = await fetch(
-      `https://cardano-preprod.blockfrost.io/api/v0/assets/policy/${PREPROD_QUANTUM_CANARY_POLICY}`,
-      { headers: { project_id: config.blockfrostKey.trim() } },
+      `${bf.baseUrl}/assets/policy/${PREPROD_QUANTUM_CANARY_POLICY}`,
+      { headers: bf.headers },
     );
-    if (!res.ok) throw new Error(`Blockfrost canary check failed (${res.status})`);
+    if (!res.ok) throw new Error(`${bf.label} canary check failed (${res.status})`);
     const list = (await res.json()) as Array<{ asset: string; quantity: string }>;
     const alive = list.some((a) => BigInt(a.quantity || "0") > 0n);
     return {
@@ -342,7 +385,7 @@ export async function fetchQuantumCanaryStatus(
       policyId: PREPROD_QUANTUM_CANARY_POLICY,
       txHash: PREPROD_QUANTUM_CANARY_TX,
       address: null,
-      checkedVia: "blockfrost",
+      checkedVia: bf.kind,
     };
   }
 

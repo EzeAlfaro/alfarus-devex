@@ -83,18 +83,36 @@ describe("node env and provider resolution", () => {
     expect(createProvider(res.env.provider)).toBeInstanceOf(KoiosProvider);
   });
 
-  it("retains DEMETER_API_KEY as fallback", () => {
+  it("retains DEMETER_API_KEY as fallback and supports explicit CHAIN_PROVIDER=demeter", () => {
     process.env.DEMETER_API_KEY = "dmtr_key";
     process.env.MNEMONIC = TEST_MNEMONIC;
 
-    const res = loadEnv([]);
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-
-    expect(res.env.provider).toEqual({
+    const fallbackRes = loadEnv([]);
+    expect(fallbackRes.ok).toBe(true);
+    if (!fallbackRes.ok) return;
+    expect(fallbackRes.env.provider).toEqual({
       kind: "blockfrost",
       url: "https://dmtr_key.cardano-preprod.blockfrost-m1.demeter.run/api/v0",
     });
+
+    process.env.CHAIN_PROVIDER = "demeter";
+    const explicitRes = loadEnv([]);
+    expect(explicitRes.ok).toBe(true);
+    if (!explicitRes.ok) return;
+    expect(explicitRes.env.provider).toEqual({
+      kind: "blockfrost",
+      url: "https://dmtr_key.cardano-preprod.blockfrost-m1.demeter.run/api/v0",
+    });
+    expect(createProvider(explicitRes.env.provider)).toBeInstanceOf(BlockfrostProvider);
+  });
+
+  it("requires DEMETER_API_KEY when CHAIN_PROVIDER=demeter", () => {
+    process.env.CHAIN_PROVIDER = "demeter";
+    process.env.MNEMONIC = TEST_MNEMONIC;
+    const res = loadEnv([]);
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.missing.some((m) => m.includes("DEMETER_API_KEY"))).toBe(true);
   });
 
   it("prioritizes INDEXER_URL (local devnet) over public keys", () => {

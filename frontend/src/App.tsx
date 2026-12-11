@@ -189,7 +189,11 @@ export function App() {
               <Radio size={12} /> CARDANO PREPROD
             </span>
             <span className="badge badge-sky">
-              {config.provider === "blockfrost" ? "Blockfrost API" : "Koios Public API"}
+              {config.provider === "demeter"
+                ? "Demeter Blockfrost API"
+                : config.provider === "blockfrost"
+                  ? "Blockfrost API"
+                  : "Koios Public API"}
             </span>
             {tip ? (
               <span className="badge badge-emerald">
@@ -252,33 +256,48 @@ export function App() {
                 onChange={(e) =>
                   setConfig((c) => ({
                     ...c,
-                    provider: e.target.value as "koios" | "blockfrost",
+                    provider: e.target.value as "koios" | "demeter" | "blockfrost",
                   }))
                 }
               >
                 <option value="koios">Koios Preprod (Primary · Free / Optional Token)</option>
+                <option value="demeter">Demeter Preprod (Blockfrost-compatible · devx-2026)</option>
                 <option value="blockfrost">Blockfrost Preprod (Existing Key Only)</option>
               </select>
             </div>
 
             <div>
               <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-                {config.provider === "blockfrost"
-                  ? "BLOCKFROST_API_KEY (preprod...)"
-                  : "KOIOS_API_KEY (optional)"}
+                {config.provider === "demeter"
+                  ? "DEMETER_API_KEY (blockfrost1...)"
+                  : config.provider === "blockfrost"
+                    ? "BLOCKFROST_API_KEY (preprod...)"
+                    : "KOIOS_API_KEY (optional)"}
               </label>
               <input
                 className="input mono"
                 type="password"
                 placeholder={
-                  config.provider === "blockfrost" ? "preprodXXXX..." : "Leave blank for public Koios"
+                  config.provider === "demeter"
+                    ? "blockfrost1..."
+                    : config.provider === "blockfrost"
+                      ? "preprodXXXX..."
+                      : "Leave blank for public Koios"
                 }
-                value={config.provider === "blockfrost" ? config.blockfrostKey : config.koiosKey}
+                value={
+                  config.provider === "demeter"
+                    ? config.demeterKey
+                    : config.provider === "blockfrost"
+                      ? config.blockfrostKey
+                      : config.koiosKey
+                }
                 onChange={(e) =>
                   setConfig((c) =>
-                    c.provider === "blockfrost"
-                      ? { ...c, blockfrostKey: e.target.value }
-                      : { ...c, koiosKey: e.target.value },
+                    c.provider === "demeter"
+                      ? { ...c, demeterKey: e.target.value }
+                      : c.provider === "blockfrost"
+                        ? { ...c, blockfrostKey: e.target.value }
+                        : { ...c, koiosKey: e.target.value },
                   )
                 }
               />
