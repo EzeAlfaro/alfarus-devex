@@ -109,6 +109,7 @@ just -f off-chain/Justfile deploy-preprod --dry-run
 | `first_light` | Program vaults and reports in **one** multi-purpose validator: program NFT `"P"‖id`, report token `"R"‖id`. Commit, reveal, accept / reject / claim / expire, notice period before closing. | [§5.a–b](spec/first-light.md) |
 | `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
 | `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
+| `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line. Not deployed yet. | [§9](spec/first-light.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 
 contracts-library pieces composed: **Settings** (`settings_typed`, two
@@ -119,11 +120,12 @@ script, withdraw-0) for every role. Off-chain ABI:
 
 ## Security
 
-- **78 on-chain tests**, one or more per threat in the
+- **100 on-chain tests**, one or more per threat in the
   [threat model](spec/first-light.md#7-threat-model): spam below the deposit,
   back-dated commits, wrong salt, draining the vault, skipping the protocol
   fee, double settlement in one transaction, rug-pull before notice, a hijacked
-  quorum's endless pause, collision-proof and dead-canary freezes.
+  quorum's endless pause, collision-proof and dead-canary freezes, mission
+  payouts claimed twice, inflated or redirected.
 - **Self-audit.** Reviewing our own code we found and closed: a silent committee
   could wait for the hunter's claim and reject at the last second to keep the
   deposit (`Reject` now closes with the response window); a sponsor could close

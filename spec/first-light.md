@@ -219,7 +219,51 @@ template's design; see `docs/DEVEX-FEEDBACK-ONCHAIN.md`).
   sponsor, off-chain policy).
 - Slashed deposits strengthen the bounty.
 
-## 9. Out of scope (hackathon)
+## 9. Missions: paying thousands at once
+
+**Scenario.** An asteroid with a possible impact is announced. A space agency
+opens a mission: refine the orbit from public telescope data, find every
+archival image of the object. Thousands of agents and people work at once,
+and all of them must be paid quickly and correctly.
+
+**Validator** `mission_pool(seed)` (`on-chain/validators/mission_pool.ak`).
+
+- **Open** (mint): the committee mints one token per shard (name = 2-byte
+  shard index), once through `seed`, each locked at the script with datum
+  `MissionShard { brief, root = 0, shard, claimed = 0…0, committee, deadline }`.
+  `brief` is the blake2b_256 of the public mission brief: anyone watching the
+  chain sees the call and can check the brief they downloaded is the real one.
+- **Fund**: anyone adds ADA; datum unchanged.
+- **Publish { root }**: the committee sets the shard's Merkle root once,
+  before the deadline. Leaves are `Leaf { index, beneficiary, amount }`,
+  hashed as `blake2b_256(0x00 ‖ cbor(leaf))`; nodes as
+  `blake2b_256(0x01 ‖ left ‖ right)` (domain separation).
+- **ClaimShare { leaf, proof }**: anyone (the agent or a relayer paying the
+  fee) withdraws one line: proof rebuilds the root, bit `index` of `claimed`
+  was 0 and is now 1 with every other bit unchanged, `beneficiary` receives
+  at least `amount`, the shard keeps the rest, before the deadline.
+- **Sweep**: after the deadline the committee burns the shard token and takes
+  back what nobody claimed.
+
+**Invariants.** One shard input per transaction (an output can't pay two
+claims); no line is paid twice (bitmap); nobody can change an amount or a
+beneficiary (Merkle proof); only real shards (token) count; the root can't
+be replaced once published.
+
+**Throughput.** Claims on one shard queue one per block; shards run in
+parallel. 256 shards × one claim per ~20 s block ≈ 10 000 payouts in about
+15 minutes. Each line should be above Cardano's minimum UTxO (~1 ADA).
+
+**Diffusion.** The chain doesn't push alerts. It gives a call that can't be
+censored or faked: the mission is public, its money is visible and locked,
+and its brief is fingerprinted. Off-chain relays (indexers, webhooks, agent
+networks) amplify it.
+
+**Status.** 22 tests; not yet deployed on preprod. Integration with First
+Light reports (a mission's payout list built from accepted reports) is
+roadmap.
+
+## 10. Out of scope (hackathon)
 
 Encrypted delivery of the report to the committee (off-chain, as Hats Finance
 does) and reputation are roadmap items.
