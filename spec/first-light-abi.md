@@ -2,7 +2,8 @@
 
 Companion to [`first-light.md`](first-light.md). Plutus Data encodings for
 transaction builders (blueprint: `blueprint/plutus.json`). Times are POSIX
-milliseconds. `Option`: `Some(x) = Constr 0 [x]`, `None = Constr 1 []`.
+milliseconds. **Commit, reveal and request-close transactions must have a
+validity interval of at most 20 minutes** (`upper − lower ≤ 1_200_000`). `Option`: `Some(x) = Constr 0 [x]`, `None = Constr 1 []`.
 `Credential`: `VerificationKey(h) = Constr 0 [h]`, `Script(h) = Constr 1 [h]`.
 
 ## Validators and parameters
