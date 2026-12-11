@@ -102,7 +102,7 @@ script, withdraw-0) for every role. Off-chain ABI:
 
 ## Security
 
-- **70 on-chain tests**, one or more per threat in the
+- **75 on-chain tests**, one or more per threat in the
   [threat model](spec/first-light.md#7-threat-model): spam below the deposit,
   back-dated commits, wrong salt, draining the vault, skipping the protocol
   fee, double settlement in one transaction, rug-pull before notice, a hijacked
@@ -111,8 +111,11 @@ script, withdraw-0) for every role. Off-chain ABI:
   could wait for the hunter's claim and reject at the last second to keep the
   deposit (`Reject` now closes with the response window); a sponsor could close
   the vault in the same instant a claim became possible (extra grace period);
-  descending tiers would pay the top tier on silence (tiers must ascend). Each
-  fix has a failing-attack test.
+  descending tiers would pay the top tier on silence (tiers must ascend); and
+  timestamps taken from a transaction's validity start could be back-dated to
+  fake priority, skip the committee or skip the closing notice (time-recording
+  transactions now need a validity window of at most 20 minutes). Each fix has a
+  failing-attack test.
 - **DDoS of pause requests is impossible by design:** a commit never pauses
   anything; pausing needs the guardian quorum or a valid mathematical proof.
 - Known limitation: a protocol fee below Cardano's minimum UTxO (~1 ADA) can't
