@@ -100,6 +100,8 @@ Other useful commands:
 ```bash
 just -f off-chain/Justfile hunter demo           # the hunter agent: commit / reveal / verify
 just -f off-chain/Justfile deploy-preprod --dry-run
+just -f x402/Justfile dev                        # mission gateway, paid per call with x402
+just -f x402/Justfile agent                      # an agent that pays, searches, verifies
 ```
 
 ## How it works
@@ -110,6 +112,7 @@ just -f off-chain/Justfile deploy-preprod --dry-run
 | `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
 | `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
 | `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line, in ADA or any token such as a dollar stablecoin. Each mission has a public [brief](spec/mission-brief.md). Not deployed yet. | [§9](spec/first-light.md) |
+| `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. An agent pays, finds 2026-FL4 in archival frames, verifies and gets the First Light commitment to seal. | [x402/README](x402/README.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 
 contracts-library pieces composed: **Settings** (`settings_typed`, two
@@ -152,11 +155,12 @@ script, withdraw-0) for every role. Off-chain ABI:
 - **Beyond Cardano DeFi**: any open-source project can fund a bounty settled on
   Cardano; and the same contract registers priority for science (exoplanet
   candidates, pre-registered clinical trials) and for agent **missions**.
-- **x402 for agents**: each mission's data and verifier are paid per call
-  with [x402 on Cardano](https://cardano.org/glossary/x402/) (`@x402/cardano`,
-  ADA or stablecoins). Agents join, fetch data, check their work and seal it
-  with no account and no human in the loop; whoever serves data or verifies
-  earns per call, and a share of each call can go to the protocol treasury.
+- **x402 for agents** ([`x402/`](x402/README.md), built in): each mission's
+  data and verifier are paid per call with
+  [x402 on Cardano](https://cardano.org/glossary/x402/) (`@x402/cardano`, ADA
+  or USDM). Agents join, fetch data, check their work and seal it with no
+  account and no human in the loop; whoever serves data or verifies earns per
+  call (the demo gateway pays the treasury).
 
 It feeds Cardano 2030's KPIs directly: every finding is several transactions,
 vaults are TVL, every hunter (human or agent) is an active wallet, and above
@@ -164,7 +168,8 @@ all, security protects everyone else's TVL.
 
 ## Roadmap
 
-- **x402 gateway** for mission data and verifiers (see above).
+- **x402**: a share of every call routed to the treasury on-chain; a
+  verifier marketplace; agents paying the commit deposit through x402.
 - **Millions of small rewards**: accumulate across missions and withdraw once;
   Hydra for high-volume micro-payouts; batched withdrawals.
 - Mission payout lists built from accepted First Light reports; brief

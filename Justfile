@@ -28,6 +28,15 @@ test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
 
+# --- x402 (mission gateway, paid per call on Cardano) ---
+build-x402:
+    @echo '{{BOLD + CYAN}}▶ x402 · building · @x402/cardano{{NORMAL}}'
+    @just -f x402/Justfile build
+
+test-x402:
+    @echo '{{BOLD + CYAN}}▶ x402 · testing · @x402/cardano{{NORMAL}}'
+    @just -f x402/Justfile test
+
 # --- Frontend (First Light Dashboard · Preprod) ---
 frontend:
     @echo '{{BOLD + CYAN}}▶ frontend · starting · First Light Dashboard (preprod){{NORMAL}}'
@@ -43,18 +52,19 @@ test-integration:
     @just -f devnet/Justfile test
 
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain
+build: build-on-chain build-off-chain build-x402
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-integration
+test: build-on-chain test-on-chain test-off-chain test-x402 test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f devnet/Justfile clean
+    just -f x402/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

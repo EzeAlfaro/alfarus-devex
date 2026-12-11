@@ -1,0 +1,30 @@
+# x402 component: the First Light mission gateway
+# Part of alfarus-devex
+#
+# Mission briefs are free; mission data and verifiers are paid per call with
+# x402 on Cardano (@x402/cardano), in ADA or the network's USDM stablecoin.
+# The official Cardano facilitator runs inside the gateway, on the same chain
+# provider as the off-chain component (Koios by default, no key needed).
+#
+# Reads the root .env (CARDANO_NETWORK, provider keys) and x402/.env
+# (X402_PAY_TO, the agent's throwaway mnemonic). Copy .env.example to start.
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+build: _install
+    @npm run --silent build
+
+test: _install
+    @npm run --silent test
+
+# Serve the gateway (long-running).
+dev: _install
+    @npm run --silent serve
+
+# Run an agent against the gateway: pays for data, searches, pays to verify.
+agent: _install
+    @npm run --silent agent
+
+clean:
+    @rm -rf dist node_modules

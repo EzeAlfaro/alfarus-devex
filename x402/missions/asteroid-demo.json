@@ -1,0 +1,44 @@
+{
+  "schema": "first-light/mission-brief/v1",
+  "id": "asteroid-demo",
+  "title": "Find 2026-FL4 in the archives",
+  "category": "planetary-defense",
+  "summary": "A simulated near-Earth object, 2026-FL4, has a possible impact. Pre-discovery images refine its orbit. Every archival frame where the object appears counts.",
+  "organizer": { "name": "Alfarus (demo)", "contact": "https://github.com/EzeAlfaro/alfarus-devex" },
+  "unit": {
+    "description": "one archival frame where 2026-FL4 appears",
+    "format": "asteroid-demo|<archive>|<frame id>|<time ISO 8601>|<ra deg>|<dec deg>",
+    "duplicates": "first-sealed"
+  },
+  "verification": {
+    "kind": "script",
+    "script": "x402/src/verifier.ts",
+    "judges": ["Alfarus committee"],
+    "x402": { "url": "/missions/asteroid-demo/verify", "price": "1000000", "currency": "ADA" }
+  },
+  "rewards": {
+    "currency": "ADA",
+    "tiers": [{ "name": "detection", "amount": 2000000 }],
+    "pool": 20000000
+  },
+  "deposit": 2000000,
+  "timeline": {
+    "opens": "2026-12-11T00:00:00Z",
+    "reveal_until": "2026-12-17T00:00:00Z",
+    "deadline": "2026-12-18T00:00:00Z"
+  },
+  "resources": [
+    {
+      "label": "ephemeris and archival frames (simulated)",
+      "url": "/missions/asteroid-demo/data",
+      "x402": "500000 lovelace per call"
+    },
+    { "label": "spec", "url": "https://github.com/EzeAlfaro/alfarus-devex/blob/main/spec/mission-brief.md" }
+  ],
+  "license": "CC-BY-4.0 for revealed detections",
+  "onchain": {
+    "network": "preprod",
+    "program_or_pool": "mission_pool, see docs/DEPLOY-PREPROD.md",
+    "settings": ""
+  }
+}

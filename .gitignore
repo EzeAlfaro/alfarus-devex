@@ -36,3 +36,6 @@ devnet/yaci-cli.history
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# x402 component secrets (agent mnemonic)
+x402/.env

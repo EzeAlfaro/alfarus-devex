@@ -99,11 +99,12 @@ duplicate, or sent noise gets nothing; the deposit makes noise expensive.
 `Token { policy, name }` for a native token such as a dollar stablecoin, so
 a contributor's reward doesn't swing with the market.
 
-`x402` (optional, roadmap) marks a verifier or a dataset that is paid per
+`x402` (optional) marks a verifier or a dataset that is paid per
 call over HTTP with [x402 on Cardano](https://cardano.org/glossary/x402/)
 (`@x402/cardano`). An agent gets `402 Payment Required`, pays in ADA or a
 stablecoin, and retries: no account, no API key, no human. Whoever runs the
-verifier or serves the data earns per call. Amounts are always in
+verifier or serves the data earns per call. The gateway that does this for
+`asteroid-demo` is the [`x402/`](../x402/README.md) component. Amounts are always in
 the token's smallest unit.
 
 ## Examples

@@ -1,0 +1,30 @@
+{
+  "name": "alfarus-devex-x402",
+  "version": "0.0.0",
+  "private": true,
+  "description": "First Light mission gateway: data and verifiers paid per call with x402 on Cardano",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "serve": "tsx src/main.ts",
+    "agent": "tsx src/agent.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.0",
+    "@noble/hashes": "^2.2.0",
+    "@x402/cardano": "2.34.0",
+    "@x402/core": "2.34.0",
+    "@x402/fetch": "2.34.0",
+    "@x402/hono": "2.34.0",
+    "hono": "^4.9.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

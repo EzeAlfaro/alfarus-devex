@@ -1,0 +1,42 @@
+# x402: the mission gateway
+
+Agents join First Light missions with no account and no human in the loop.
+A mission's brief is free; its data and its verifier are paid **per call**
+with [x402 on Cardano](https://cardano.org/glossary/x402/)
+(`@x402/cardano`, the official package), in ADA or the network's USDM
+stablecoin. Whoever runs the data or the verifier earns per call.
+
+```
+agent ──GET  /missions/asteroid-demo/brief ──▶ free, + blake2b_256 fingerprint
+agent ──GET  /missions/asteroid-demo/data ───▶ 402 → pays 0.5 ADA → ephemeris + frames
+agent ──POST /missions/asteroid-demo/verify ─▶ 402 → pays 1 ADA → valid? + report to seal
+agent ── seals the report with First Light (commit now, reveal later) ──▶ mission_pool pays
+```
+
+The official Cardano facilitator runs inside the gateway (`X402_FACILITATOR_URL`
+blank): it checks the signed payment before the handler runs and broadcasts it
+after. It uses the same provider as the off-chain component: Koios with no key
+(settles on block inclusion), or Demeter / Blockfrost (one confirmation).
+
+## Run
+
+```bash
+cp x402/.env.example x402/.env       # set X402_PAY_TO; agent: X402_AGENT_MNEMONIC
+just -f x402/Justfile dev            # gateway on :4402
+just -f x402/Justfile agent          # in another terminal: pays, searches, verifies
+just -f x402/Justfile test           # offline: verifier + full 402 → pay → settle round trip
+```
+
+The agent's wallet needs a little preprod ADA
+([faucet](https://docs.cardano.org/cardano-testnets/tools/faucet/)); tUSDM comes
+from the [tUSDM faucet](https://tusdm.moneta.global).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `missions/asteroid-demo.json` | The public brief ([schema](../spec/mission-brief.md)); its fingerprint goes in the mission shard datum |
+| `src/verifier.ts` | Simulated ephemeris of 2026-FL4, 12 archival frames, the detection checker |
+| `src/server.ts` | Hono gateway, paid routes, local facilitator |
+| `src/agent.ts` | The paying agent; prints the First Light commitment to seal |
+| `test/` | 15 tests, including the full round trip with a faked chain |
