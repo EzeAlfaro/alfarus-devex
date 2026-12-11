@@ -8,11 +8,16 @@ import {
   deriveFirstLightScripts,
   deriveRoverScripts,
   FirstLightContract,
+  PREPROD_QUANTUM_CANARY_POLICY,
+  PREPROD_QUANTUM_CANARY_UTXO,
+  stakeKeyHashOfAddress,
 } from "./first-light.js";
 import {
   cardanoscanPreprodAddressUrl,
   cardanoscanPreprodTxUrl,
+  computeCommitmentHash,
   computeProgramId,
+  computeReportDigest,
   findBreakerCollision,
 } from "./hunter.js";
 import {
@@ -21,9 +26,12 @@ import {
   resolveNetwork,
   topupOnDevnet,
   waitForTx,
+  waitUntil,
 } from "./node.js";
 import {
+  chainTime,
   ECONOMIC_APPLY_DELAY_MS,
+  EmergencyProtocolSettings,
   launchEconomicSettings,
   launchEmergencySettings,
   ROVER_MAX_PAUSE_MS,
@@ -32,11 +40,11 @@ import {
 } from "./settings.js";
 
 // Follows the exact 6-step deploy order from `spec/first-light-abi.md`:
-//   1. Economic Settings (apply_delay >= 24 h) -> econ_policy / econ_name
-//   2. first_light(econ_policy, econ_name)
+//   1. Economic Settings (apply_delay >= 24 h, treasury = Eze's address, auth = Eze's key)
+//   2. first_light(econ_policy, econ_name) with Eze's staking credential
 //   3. breaker(2)
 //   4. Emergency Settings (apply_delay = 0, unpaused {0, 0})
-//   5. rover(1, emergency_policy, emergency_name, breaker_policy, 3_600_000) + lock rover UTxO
+//   5. rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000) + lock rover UTxO
 //   6. Create initial First Light program for the rover with a bounty
 
 export const PREPROD_DEPLOYMENT_FILE = resolve(process.cwd(), "deployment-preprod.json");
@@ -56,6 +64,7 @@ export type FirstLightDeploymentRecord = {
   firstLight: {
     policyId: string;
     address: string;
+    stakeCredentialHash: string | null;
   };
   breaker: {
     prefixBytes: number;
@@ -72,6 +81,7 @@ export type FirstLightDeploymentRecord = {
   };
   rover: {
     version: number;
+    canaryPolicyId: string;
     maxPauseMs: number;
     scriptHash: string;
     address: string;
@@ -82,6 +92,14 @@ export type FirstLightDeploymentRecord = {
     nftUnit: string;
     bountyLovelace: string;
     createTxHash: string;
+  };
+  demoTxs?: {
+    commitTxHash: string;
+    revealTxHash: string;
+    pauseProposeTxHash: string;
+    pauseApplyTxHash: string;
+    acceptTxHash: string;
+    brokenTxHash: string;
   };
 };
 
@@ -123,6 +141,7 @@ function runDryRun(): void {
     outputIndex: 0,
   };
   const zeroAuth = "11".repeat(28);
+  const sampleStake = "22".repeat(28);
 
   // 1. Economic Settings (>= 24h applyDelay)
   const econDeployment: SettingsDeployment = {
@@ -132,8 +151,10 @@ function runDryRun(): void {
   };
   const econRef = settingsRefFor(econDeployment, 0);
 
-  // 2. first_light(econ_policy, econ_name)
-  const fl = deriveFirstLightScripts(econRef, "preprod");
+  // 2. first_light(econ_policy, econ_name) with staking credential
+  const fl = deriveFirstLightScripts(econRef, "preprod", undefined, {
+    stakeCredentialHash: sampleStake,
+  });
 
   // 3. breaker(2)
   const br = deriveBreakerScripts(DEFAULT_BREAKER_PREFIX_BYTES, "preprod");
@@ -147,12 +168,13 @@ function runDryRun(): void {
   };
   const emRef = settingsRefFor(emDeployment, 0);
 
-  // 5. rover(1, emergency_policy, emergency_name, breaker_policy, 3_600_000)
+  // 5. rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000)
   const rv = deriveRoverScripts(
     {
       version: DEFAULT_ROVER_VERSION,
       emergencySettings: emRef,
       breakerPolicyId: br.policyId,
+      canaryPolicyId: PREPROD_QUANTUM_CANARY_POLICY,
       maxPauseMs: ROVER_MAX_PAUSE_MS,
     },
     "preprod",
@@ -165,7 +187,7 @@ function runDryRun(): void {
   console.log("1. Economic Settings (apply_delay = 86,400,000 ms / 24 h):");
   console.log(`   policyId: ${econRef.policyId}`);
   console.log(`   address:  ${econRef.address}`);
-  console.log("2. first_light(econ_policy, econ_name):");
+  console.log("2. first_light(econ_policy, econ_name) [with staking credential]:");
   console.log(`   policyId: ${fl.policyId}`);
   console.log(`   address:  ${fl.address}`);
   console.log("3. breaker(prefix_bytes = 2):");
@@ -177,12 +199,17 @@ function runDryRun(): void {
   console.log("4. Emergency Settings (apply_delay = 0 ms, {paused_at: 0, pause_until: 0}):");
   console.log(`   policyId: ${emRef.policyId}`);
   console.log(`   address:  ${emRef.address}`);
-  console.log("5. rover(version=1, emergency, breaker, max_pause=3_600_000):");
-  console.log(`   hash:     ${rv.scriptHash}`);
-  console.log(`   address:  ${rv.address}`);
+  console.log(
+    `5. rover(version=1, emergency, breaker, canary=${PREPROD_QUANTUM_CANARY_POLICY}, max_pause=3_600_000):`,
+  );
+  console.log(`   canary UTxO: ${PREPROD_QUANTUM_CANARY_UTXO.txHash}#${PREPROD_QUANTUM_CANARY_UTXO.outputIndex}`);
+  console.log(`   hash:        ${rv.scriptHash}`);
+  console.log(`   address:     ${rv.address}`);
   console.log("6. Initial Program NFT:");
   console.log(`   sample programId: ${sampleProgramId}`);
-  console.log("\nDry-run complete. Re-run without --dry-run (with funded MNEMONIC + provider key) to deploy on Preprod.");
+  console.log(
+    "\nDry-run complete. Re-run without --dry-run (with MNEMONIC in local .env.local + provider key) to deploy on Preprod.",
+  );
 }
 
 async function deployLive(flags: Record<string, string>): Promise<void> {
@@ -196,38 +223,47 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   const env = envRes.env;
   const { wallet, provider } = await createWalletFromEnv(env);
   const network = await resolveNetwork(env, provider);
-  const address = await wallet.getChangeAddress();
+  const ezeAddress = await wallet.getChangeAddress();
+  const stake = stakeKeyHashOfAddress(ezeAddress);
 
-  if (await topupOnDevnet(provider, address, "10000")) {
-    console.log(`Funded ${address.slice(0, 20)}... from local devnet faucet.`);
+  if (await topupOnDevnet(provider, ezeAddress, "10000")) {
+    console.log(`Funded ${ezeAddress.slice(0, 20)}... from local devnet faucet.`);
   }
 
   const feeBps = Number(flags["fee-bps"] ?? "250");
   const bountyLovelace = BigInt(flags.bounty ?? "20000000");
+  const canaryPolicyId = flags["canary-policy"] ?? PREPROD_QUANTUM_CANARY_POLICY;
 
-  console.log(`[1/6] Launching Economic Settings (applyDelay=${ECONOMIC_APPLY_DELAY_MS}ms, feeBps=${feeBps})...`);
+  console.log(
+    `[1/6] Launching Economic Settings (applyDelay=${ECONOMIC_APPLY_DELAY_MS}ms, feeBps=${feeBps}, treasury=Eze)...`,
+  );
   const econLaunch = await launchEconomicSettings({
     provider,
     wallet,
     network,
     applyDelay: ECONOMIC_APPLY_DELAY_MS,
     feeBps,
-    treasuryAddress: flags.treasury ?? address,
+    treasuryAddress: ezeAddress,
   });
   await econLaunch.built.sign();
   await econLaunch.built.submit();
   const econTxHash = econLaunch.built.txHash;
-  await waitForTx(provider, econTxHash, address);
+  await waitForTx(provider, econTxHash, ezeAddress);
   const econRef = settingsRefFor(econLaunch.deployment, env.networkId);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(econTxHash)}`);
 
-  console.log("[2/6] Deriving first_light(econ_policy, econ_name)...");
-  const fl = deriveFirstLightScripts(econRef, network);
-  console.log(`   address: ${cardanoscanPreprodAddressUrl(fl.address)}`);
+  console.log("[2/6] Deriving first_light(econ_policy, econ_name) with Eze staking credential...");
+  const fl = deriveFirstLightScripts(econRef, network, undefined, {
+    stakeCredentialHash: stake.hash ?? undefined,
+    isStakeScript: stake.isScript,
+  });
+  console.log(`   policyId: ${fl.policyId}`);
+  console.log(`   address:  ${cardanoscanPreprodAddressUrl(fl.address)}`);
 
   console.log("[3/6] Deriving breaker(2)...");
   const br = deriveBreakerScripts(DEFAULT_BREAKER_PREFIX_BYTES, network);
-  console.log(`   address: ${cardanoscanPreprodAddressUrl(br.address)}`);
+  console.log(`   policyId: ${br.policyId}`);
+  console.log(`   address:  ${cardanoscanPreprodAddressUrl(br.address)}`);
 
   console.log("[4/6] Launching Emergency Settings (applyDelay=0ms, unpaused)...");
   const emLaunch = await launchEmergencySettings({
@@ -240,7 +276,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   await emLaunch.built.sign();
   await emLaunch.built.submit();
   const emTxHash = emLaunch.built.txHash;
-  await waitForTx(provider, emTxHash, address);
+  await waitForTx(provider, emTxHash, ezeAddress);
   const emRef = settingsRefFor(emLaunch.deployment, env.networkId);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(emTxHash)}`);
 
@@ -250,7 +286,10 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     wallet,
     econSettings: econRef,
     emergencySettings: emRef,
+    stakeCredentialHash: stake.hash ?? undefined,
+    isStakeScript: stake.isScript,
     breakerPrefixBytes: DEFAULT_BREAKER_PREFIX_BYTES,
+    canaryPolicyId,
     roverVersion: DEFAULT_ROVER_VERSION,
     roverMaxPauseMs: ROVER_MAX_PAUSE_MS,
   });
@@ -260,16 +299,130 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   await roverLock.built.sign();
   await roverLock.built.submit();
   const roverTxHash = roverLock.built.txHash;
-  await waitForTx(provider, roverTxHash, address);
+  await waitForTx(provider, roverTxHash, ezeAddress);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(roverTxHash)}`);
 
   console.log(`[6/6] Creating First Light Program for Rover (${bountyLovelace} lovelace)...`);
-  const prog = await contract.createProgram({ bountyLovelace });
+  const prog = await contract.createProgram({
+    bountyLovelace,
+    tiersLovelace: [10_000_000n, 5_000_000n, 2_000_000n],
+  });
   await prog.built.sign();
   await prog.built.submit();
   const progTxHash = prog.built.txHash;
-  await waitForTx(provider, progTxHash, address);
+  await waitForTx(provider, progTxHash, ezeAddress);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(progTxHash)}`);
+
+  let demoTxs: FirstLightDeploymentRecord["demoTxs"];
+  if (flags.demo === "true") {
+    console.log("\nRunning live demo sequence (commit -> reveal -> pause -> accept -> BROKEN)...");
+    const programUtxo = await contract.findProgramUtxo(prog.programId);
+    if (!programUtxo) throw new Error("Deployed program UTxO not found");
+
+    const sampleReport =
+      "CRITICAL (Rover v1): rover.ak accepts any extra_signatories instead of state.commander.";
+    const saltHex = "42".repeat(32);
+    const reportDigest = computeReportDigest(sampleReport);
+    const commitment = computeCommitmentHash(sampleReport, saltHex);
+
+    const commitRes = await contract.commitReport({
+      programUtxo,
+      programId: prog.programId,
+      commitmentHash: commitment,
+    });
+    await commitRes.built.sign();
+    await commitRes.built.submit();
+    const commitTxHash = commitRes.built.txHash;
+    await waitForTx(provider, commitTxHash, ezeAddress);
+    console.log(`   commit tx: ${cardanoscanPreprodTxUrl(commitTxHash)}`);
+
+    const committedUtxo = (await contract.findReportUtxos(prog.programId)).find(
+      (u) => u.input.txHash === commitTxHash,
+    );
+    if (!committedUtxo) throw new Error("Committed report UTxO not found");
+
+    const revealRes = await contract.revealReport({
+      programUtxo,
+      reportUtxo: committedUtxo,
+      reportDigestHex: reportDigest,
+      saltHex,
+    });
+    await revealRes.built.sign();
+    await revealRes.built.submit();
+    const revealTxHash = revealRes.built.txHash;
+    await waitForTx(provider, revealTxHash, ezeAddress);
+    console.log(`   reveal tx: ${cardanoscanPreprodTxUrl(revealTxHash)}`);
+
+    const revealedUtxo = (await contract.findReportUtxos(prog.programId)).find(
+      (u) => u.input.txHash === revealTxHash,
+    );
+    if (!revealedUtxo) throw new Error("Revealed report UTxO not found");
+
+    const emSettings = new EmergencyProtocolSettings({
+      provider,
+      wallet,
+      network,
+      deployment: emLaunch.deployment,
+    });
+    const nowChain = await chainTime(provider);
+    const prop = await emSettings.proposePauseWindow({
+      pausedAt: nowChain - 5_000,
+      pauseUntil: nowChain + 900_000,
+    });
+    await prop.built.sign();
+    await prop.built.submit();
+    const pauseProposeTxHash = prop.built.txHash;
+    await waitForTx(provider, pauseProposeTxHash, ezeAddress);
+    await waitUntil(provider, prop.applyAfter);
+    const applyTx = await emSettings.apply();
+    await applyTx.sign();
+    await applyTx.submit();
+    const pauseApplyTxHash = applyTx.txHash;
+    await waitForTx(provider, pauseApplyTxHash, ezeAddress);
+    console.log(`   pause tx:  ${cardanoscanPreprodTxUrl(pauseApplyTxHash)}`);
+
+    const econUtxos = await provider.fetchAddressUTxOs(
+      econRef.address,
+      econRef.policyId + econRef.tokenName,
+    );
+    if (!econUtxos[0]) throw new Error("Economic Settings UTxO not found");
+
+    const acceptRes = await contract.acceptReport({
+      programUtxo,
+      reportUtxo: revealedUtxo,
+      economicSettingsUtxo: econUtxos[0],
+      hunterAddress: ezeAddress,
+      treasuryAddress: ezeAddress,
+      feeBps,
+      severity: 0,
+      shareBps: 10_000,
+    });
+    await acceptRes.built.sign();
+    await acceptRes.built.submit();
+    const acceptTxHash = acceptRes.built.txHash;
+    await waitForTx(provider, acceptTxHash, ezeAddress);
+    console.log(`   accept tx: ${cardanoscanPreprodTxUrl(acceptTxHash)}`);
+
+    const col = findBreakerCollision(DEFAULT_BREAKER_PREFIX_BYTES);
+    const brokenBuilt = await contract.breakProtocol({
+      firstHex: col.firstHex,
+      secondHex: col.secondHex,
+    });
+    await brokenBuilt.sign();
+    await brokenBuilt.submit();
+    const brokenTxHash = brokenBuilt.txHash;
+    await waitForTx(provider, brokenTxHash, ezeAddress);
+    console.log(`   BROKEN tx: ${cardanoscanPreprodTxUrl(brokenTxHash)}`);
+
+    demoTxs = {
+      commitTxHash,
+      revealTxHash,
+      pauseProposeTxHash,
+      pauseApplyTxHash,
+      acceptTxHash,
+      brokenTxHash,
+    };
+  }
 
   const record: FirstLightDeploymentRecord = {
     network: env.network,
@@ -280,12 +433,13 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       tokenName: econRef.tokenName,
       address: econRef.address,
       feeBps,
-      treasuryAddress: flags.treasury ?? address,
+      treasuryAddress: ezeAddress,
       txHash: econTxHash,
     },
     firstLight: {
       policyId: fl.policyId,
       address: fl.address,
+      stakeCredentialHash: fl.stakeCredentialHash,
     },
     breaker: {
       prefixBytes: DEFAULT_BREAKER_PREFIX_BYTES,
@@ -302,6 +456,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     },
     rover: {
       version: DEFAULT_ROVER_VERSION,
+      canaryPolicyId,
       maxPauseMs: ROVER_MAX_PAUSE_MS,
       scriptHash: contract.rover!.scriptHash,
       address: contract.rover!.address,
@@ -313,18 +468,11 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       bountyLovelace: bountyLovelace.toString(),
       createTxHash: progTxHash,
     },
+    ...(demoTxs ? { demoTxs } : {}),
   };
 
   saveFirstLightDeployment(record);
   console.log(`\nSaved deployment to ${PREPROD_DEPLOYMENT_FILE}`);
-  console.log("Frontend .env.local values:");
-  console.log(`VITE_FIRST_LIGHT_VAULT_ADDRESS=${fl.address}`);
-  console.log(`VITE_FIRST_LIGHT_SETTINGS_ADDRESS=${emRef.address}`);
-  console.log(`VITE_FIRST_LIGHT_SETTINGS_POLICY=${emRef.policyId}`);
-  console.log(`VITE_FIRST_LIGHT_ECON_ADDRESS=${econRef.address}`);
-  console.log(`VITE_FIRST_LIGHT_ECON_POLICY=${econRef.policyId}`);
-  console.log(`VITE_FIRST_LIGHT_ROVER_ADDRESS=${contract.rover!.address}`);
-  console.log(`VITE_FIRST_LIGHT_BREAKER_ADDRESS=${br.address}`);
 }
 
 async function main(): Promise<void> {

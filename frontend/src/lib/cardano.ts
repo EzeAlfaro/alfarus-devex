@@ -84,6 +84,20 @@ export type BreakerCollisionResult = {
   elapsedMs: number;
 };
 
+export const PREPROD_QUANTUM_CANARY_POLICY =
+  "742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c";
+
+export const PREPROD_QUANTUM_CANARY_TX =
+  "1b057c2797508ae6794f9b7b1924f09b79d0c96694f4cabbc09ef185bacfb46c";
+
+export type QuantumCanaryStatus = {
+  alive: boolean;
+  policyId: string;
+  txHash: string;
+  address: string | null;
+  checkedVia: ProviderKind;
+};
+
 export function cardanoscanTxUrl(txHash: string): string {
   return `https://preprod.cardanoscan.io/transaction/${txHash}`;
 }
@@ -309,6 +323,68 @@ export async function fetchAddressUtxoCount(
     count: utxos.length,
     totalLovelace: total,
     latestTxHash: utxos[0]?.tx_hash ?? null,
+  };
+}
+
+export async function fetchQuantumCanaryStatus(
+  config: ChainConfig,
+): Promise<QuantumCanaryStatus> {
+  if (config.provider === "blockfrost" && config.blockfrostKey.trim()) {
+    const res = await fetch(
+      `https://cardano-preprod.blockfrost.io/api/v0/assets/policy/${PREPROD_QUANTUM_CANARY_POLICY}`,
+      { headers: { project_id: config.blockfrostKey.trim() } },
+    );
+    if (!res.ok) throw new Error(`Blockfrost canary check failed (${res.status})`);
+    const list = (await res.json()) as Array<{ asset: string; quantity: string }>;
+    const alive = list.some((a) => BigInt(a.quantity || "0") > 0n);
+    return {
+      alive,
+      policyId: PREPROD_QUANTUM_CANARY_POLICY,
+      txHash: PREPROD_QUANTUM_CANARY_TX,
+      address: null,
+      checkedVia: "blockfrost",
+    };
+  }
+
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (config.koiosKey.trim()) {
+    headers.Authorization = `Bearer ${config.koiosKey.trim()}`;
+  }
+  const assetsRes = await fetch(
+    `https://preprod.koios.rest/api/v1/policy_asset_list?_asset_policy=${PREPROD_QUANTUM_CANARY_POLICY}`,
+    { headers },
+  );
+  if (!assetsRes.ok) throw new Error(`Koios canary check failed (${assetsRes.status})`);
+  const assets = (await assetsRes.json()) as Array<{
+    asset_name: string;
+    total_supply: string;
+  }>;
+  const active = assets.find((a) => BigInt(a.total_supply || "0") > 0n);
+  if (!active) {
+    return {
+      alive: false,
+      policyId: PREPROD_QUANTUM_CANARY_POLICY,
+      txHash: PREPROD_QUANTUM_CANARY_TX,
+      address: null,
+      checkedVia: "koios",
+    };
+  }
+  const utxoRes = await fetch("https://preprod.koios.rest/api/v1/asset_utxos", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      _asset_list: [[PREPROD_QUANTUM_CANARY_POLICY, active.asset_name]],
+    }),
+  });
+  const utxos = utxoRes.ok
+    ? ((await utxoRes.json()) as Array<{ tx_hash: string; address: string }>)
+    : [];
+  return {
+    alive: utxos.length > 0,
+    policyId: PREPROD_QUANTUM_CANARY_POLICY,
+    txHash: utxos[0]?.tx_hash ?? PREPROD_QUANTUM_CANARY_TX,
+    address: utxos[0]?.address ?? null,
+    checkedVia: "koios",
   };
 }
 

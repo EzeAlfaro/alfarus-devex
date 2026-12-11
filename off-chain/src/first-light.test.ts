@@ -1,4 +1,4 @@
-import { serializeData } from "@meshsdk/core";
+import { deserializeAddress, serializeData } from "@meshsdk/core";
 import { settingsDatumToData } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
@@ -14,6 +14,7 @@ import {
   encodeReportDatum,
   encodeRoverState,
   getFirstLightValidators,
+  PREPROD_QUANTUM_CANARY_POLICY,
 } from "./first-light.js";
 import {
   computeProgramId,
@@ -43,38 +44,51 @@ describe("First Light off-chain ABI & blueprint", () => {
     expect(v.roverSpend.length).toBeGreaterThan(0);
   });
 
-  it.runIf(bundled)("derives matching multi-purpose script hashes and Preprod addresses", () => {
-    const econRef = settingsRefFor(
-      {
-        seedUtxo: { txHash: "00".repeat(32), outputIndex: 0 },
-        authKeyHash: "11".repeat(28),
-        applyDelay: ECONOMIC_APPLY_DELAY_MS,
-      },
-      0,
-    );
-    const emRef = settingsRefFor(
-      {
-        seedUtxo: { txHash: "00".repeat(32), outputIndex: 1 },
-        authKeyHash: "11".repeat(28),
-        applyDelay: 0,
-      },
-      0,
-    );
+  it.runIf(bundled)(
+    "derives script hashes, Preprod addresses with optional staking credential, and 6-param Rover",
+    () => {
+      const econRef = settingsRefFor(
+        {
+          seedUtxo: { txHash: "00".repeat(32), outputIndex: 0 },
+          authKeyHash: "11".repeat(28),
+          applyDelay: ECONOMIC_APPLY_DELAY_MS,
+        },
+        0,
+      );
+      const emRef = settingsRefFor(
+        {
+          seedUtxo: { txHash: "00".repeat(32), outputIndex: 1 },
+          authKeyHash: "11".repeat(28),
+          applyDelay: 0,
+        },
+        0,
+      );
 
-    const fl = deriveFirstLightScripts(econRef, "preprod");
-    const br = deriveBreakerScripts(2, "preprod");
-    const rv = deriveRoverScripts(
-      { version: 1, emergencySettings: emRef, breakerPolicyId: br.policyId },
-      "preprod",
-    );
+      const stakeCred = "aa".repeat(28);
+      const fl = deriveFirstLightScripts(econRef, "preprod", undefined, {
+        stakeCredentialHash: stakeCred,
+      });
+      const br = deriveBreakerScripts(2, "preprod");
+      const rv = deriveRoverScripts(
+        {
+          version: 1,
+          emergencySettings: emRef,
+          breakerPolicyId: br.policyId,
+          canaryPolicyId: PREPROD_QUANTUM_CANARY_POLICY,
+        },
+        "preprod",
+      );
 
-    expect(fl.policyId).toMatch(/^[0-9a-f]{56}$/);
-    expect(fl.address.startsWith("addr_test")).toBe(true);
-    expect(br.policyId).toMatch(/^[0-9a-f]{56}$/);
-    expect(br.address.startsWith("addr_test")).toBe(true);
-    expect(rv.scriptHash).toMatch(/^[0-9a-f]{56}$/);
-    expect(rv.address.startsWith("addr_test")).toBe(true);
-  });
+      expect(fl.policyId).toMatch(/^[0-9a-f]{56}$/);
+      expect(fl.address.startsWith("addr_test1z")).toBe(true);
+      expect(deserializeAddress(fl.address).stakeCredentialHash).toBe(stakeCred);
+      expect(br.policyId).toMatch(/^[0-9a-f]{56}$/);
+      expect(br.address.startsWith("addr_test")).toBe(true);
+      expect(rv.scriptHash).toMatch(/^[0-9a-f]{56}$/);
+      expect(rv.canaryPolicyId).toBe(PREPROD_QUANTUM_CANARY_POLICY);
+      expect(rv.address.startsWith("addr_test")).toBe(true);
+    },
+  );
 
   it("derives program_id, P||id NFT name, and R||id report token name", () => {
     const id = computeProgramId({ txHash: "aa".repeat(32), outputIndex: 1 });

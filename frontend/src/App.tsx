@@ -32,11 +32,13 @@ import {
   type EmergencyPauseState,
   fetchAddressUtxoCount,
   fetchPreprodTip,
+  fetchQuantumCanaryStatus,
   findBreakerCollisionBrowser,
   formatCountdown,
   formatHHMM,
   isPauseWindowActive,
   type PreprodTip,
+  type QuantumCanaryStatus,
   randomSaltHex,
   shortenHex,
   STAGED_COMMITS,
@@ -50,6 +52,7 @@ export function App() {
   const [showConfig, setShowConfig] = useState(false);
 
   const [tip, setTip] = useState<PreprodTip | null>(null);
+  const [canary, setCanary] = useState<QuantumCanaryStatus | null>(null);
   const [tipError, setTipError] = useState<string | null>(null);
   const [loadingTip, setLoadingTip] = useState(false);
 
@@ -99,6 +102,12 @@ export function App() {
     try {
       const nextTip = await fetchPreprodTip(config);
       setTip(nextTip);
+
+      try {
+        setCanary(await fetchQuantumCanaryStatus(config));
+      } catch {
+        // Ignore canary check errors if rate-limited
+      }
 
       if (config.vaultAddress.trim()) {
         const res = await fetchAddressUtxoCount(config, config.vaultAddress);
@@ -461,6 +470,22 @@ export function App() {
             </span>
             <span style={{ color: "var(--text-muted)" }}>Max Pause:</span>
             <span className="mono">3,600,000 ms (1 hour cap enforced on-chain)</span>
+            <span style={{ color: "var(--text-muted)" }}>Quantum Canary:</span>
+            <span className="mono">
+              {canary ? (
+                <a
+                  className="tx-link"
+                  href={cardanoscanTxUrl(canary.txHash)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {canary.alive ? "ALIVE" : "DEAD"} ({shortenHex(canary.txHash, 8, 4)}#0){" "}
+                  <ExternalLink size={11} />
+                </a>
+              ) : (
+                "Checking Preprod canary 742cfbac…145c"
+              )}
+            </span>
             <span style={{ color: "var(--text-muted)" }}>Consumer:</span>
             <span className="mono">rover.ak + Breaker(prefix_bytes = 2)</span>
           </div>

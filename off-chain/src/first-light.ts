@@ -9,6 +9,7 @@ import {
   mConStr0,
   mConStr1,
   mConStr2,
+  mConStr3,
   mOutputReference,
   mint,
   networkConfig,
@@ -16,6 +17,8 @@ import {
   output,
   referenceInput,
   resolveScriptHash,
+  scriptAddress,
+  serializeAddressObj,
   spend,
   TxBuilder,
   type TxWallet,
@@ -46,6 +49,15 @@ import { chainTime, ROVER_MAX_PAUSE_MS } from "./settings.js";
 export const DEFAULT_BREAKER_PREFIX_BYTES = 2;
 export const DEFAULT_ROVER_VERSION = 1;
 export const TX_VALIDITY_TTL_MS = 180_000;
+
+/** Real v2 quantum canary by cardanobikes on Cardano Preprod. */
+export const PREPROD_QUANTUM_CANARY_POLICY =
+  "742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c";
+
+export const PREPROD_QUANTUM_CANARY_UTXO = {
+  txHash: "1b057c2797508ae6794f9b7b1924f09b79d0c96694f4cabbc09ef185bacfb46c",
+  outputIndex: 0,
+} as const;
 
 export type FirstLightCredential =
   | { kind: "key"; hash: string }
@@ -86,6 +98,7 @@ export type FirstLightScripts = {
   spendScript: string;
   policyId: string;
   address: string;
+  stakeCredentialHash: string | null;
 };
 
 export type BreakerScripts = {
@@ -100,6 +113,7 @@ export type RoverScripts = {
   spendScript: string;
   scriptHash: string;
   address: string;
+  canaryPolicyId: string;
 };
 
 export type FirstLightValidators = {
@@ -128,11 +142,16 @@ export function getFirstLightValidators(
   };
 }
 
-/** Derive `first_light(econ_policy, econ_name)` scripts, policyId, and address. */
+/**
+ * Derive `first_light(econ_policy, econ_name)` scripts, policyId, and address.
+ * Optionally attaches `stakeCredentialHash` so the script address uses that
+ * staking credential (e.g. Eze's staking key on Preprod).
+ */
 export function deriveFirstLightScripts(
   econSettings: Pick<SettingsRef, "policyId" | "tokenName">,
   network: NetworkInput = "preprod",
   blueprint: Blueprint | null = bundledBlueprint,
+  options?: { stakeCredentialHash?: string; isStakeScript?: boolean },
 ): FirstLightScripts {
   const { firstLightMint, firstLightSpend } = getFirstLightValidators(blueprint);
   const params = [
@@ -142,12 +161,27 @@ export function deriveFirstLightScripts(
   const mintScript = applyParamsToScript(firstLightMint, params);
   const spendScript = applyParamsToScript(firstLightSpend, params);
   const policyId = resolveScriptHash(mintScript, LANGUAGE_VERSION);
-  const builder = new TxBuilder({ network });
+  const networkId = networkConfig(network).networkId === 1 ? 1 : 0;
+  const stakeCred = options?.stakeCredentialHash
+    ? normalizeHex(options.stakeCredentialHash)
+    : null;
+
+  const address = stakeCred
+    ? serializeAddressObj(
+        scriptAddress(policyId, stakeCred, Boolean(options?.isStakeScript)),
+        networkId,
+      )
+    : new TxBuilder({ network }).scriptAddress({
+        code: spendScript,
+        version: LANGUAGE_VERSION,
+      });
+
   return {
     mintScript,
     spendScript,
     policyId,
-    address: builder.scriptAddress({ code: spendScript, version: LANGUAGE_VERSION }),
+    address,
+    stakeCredentialHash: stakeCred,
   };
 }
 
@@ -171,23 +205,30 @@ export function deriveBreakerScripts(
   };
 }
 
-/** Derive `rover(version, emergency_policy, emergency_name, breaker_policy, max_pause)`. */
+/**
+ * Derive `rover(version, emergency_policy, emergency_name, breaker_policy, canary_policy, max_pause)`.
+ */
 export function deriveRoverScripts(
   params: {
     version?: number;
     emergencySettings: Pick<SettingsRef, "policyId" | "tokenName">;
     breakerPolicyId: string;
+    canaryPolicyId?: string;
     maxPauseMs?: number;
   },
   network: NetworkInput = "preprod",
   blueprint: Blueprint | null = bundledBlueprint,
 ): RoverScripts {
   const { roverSpend } = getFirstLightValidators(blueprint);
+  const canaryPolicyId = normalizeHex(
+    params.canaryPolicyId ?? PREPROD_QUANTUM_CANARY_POLICY,
+  );
   const spendScript = applyParamsToScript(roverSpend, [
     params.version ?? DEFAULT_ROVER_VERSION,
     normalizeHex(params.emergencySettings.policyId),
     normalizeHex(params.emergencySettings.tokenName),
     normalizeHex(params.breakerPolicyId),
+    canaryPolicyId,
     params.maxPauseMs ?? ROVER_MAX_PAUSE_MS,
   ]);
   const scriptHash = resolveScriptHash(spendScript, LANGUAGE_VERSION);
@@ -196,6 +237,7 @@ export function deriveRoverScripts(
     spendScript,
     scriptHash,
     address: builder.scriptAddress({ code: spendScript, version: LANGUAGE_VERSION }),
+    canaryPolicyId,
   };
 }
 
@@ -349,6 +391,20 @@ export function paymentKeyHashOfAddress(bech32Address: string): string {
   return pubKeyHash;
 }
 
+export function stakeKeyHashOfAddress(bech32Address: string): {
+  hash: string | null;
+  isScript: boolean;
+} {
+  const parsed = deserializeAddress(bech32Address);
+  if (parsed.stakeScriptCredentialHash) {
+    return { hash: parsed.stakeScriptCredentialHash, isScript: true };
+  }
+  if (parsed.stakeCredentialHash) {
+    return { hash: parsed.stakeCredentialHash, isScript: false };
+  }
+  return { hash: null, isScript: false };
+}
+
 // =============================================================================
 // FirstLightContract — MeshJS TxBuilder Transactions
 // =============================================================================
@@ -359,7 +415,10 @@ export type FirstLightContractInput = {
   wallet: TxWallet;
   econSettings: SettingsRef;
   emergencySettings?: SettingsRef;
+  stakeCredentialHash?: string;
+  isStakeScript?: boolean;
   breakerPrefixBytes?: number;
+  canaryPolicyId?: string;
   roverVersion?: number;
   roverMaxPauseMs?: number;
 };
@@ -373,17 +432,18 @@ export class FirstLightContract {
 
   private readonly provider: GiftCardProvider;
   private readonly wallet: TxWallet;
-  private readonly network: NetworkInput;
   private readonly builder: TxBuilder;
 
   constructor(input: FirstLightContractInput) {
     this.provider = input.provider;
     this.wallet = input.wallet;
-    this.network = input.network;
     this.econSettings = input.econSettings;
     this.emergencySettings = input.emergencySettings;
     this.builder = new TxBuilder({ network: input.network, provider: input.provider });
-    this.scripts = deriveFirstLightScripts(input.econSettings, input.network);
+    this.scripts = deriveFirstLightScripts(input.econSettings, input.network, bundledBlueprint, {
+      stakeCredentialHash: input.stakeCredentialHash,
+      isStakeScript: input.isStakeScript,
+    });
     this.breaker = deriveBreakerScripts(
       input.breakerPrefixBytes ?? DEFAULT_BREAKER_PREFIX_BYTES,
       input.network,
@@ -394,6 +454,7 @@ export class FirstLightContract {
             version: input.roverVersion ?? DEFAULT_ROVER_VERSION,
             emergencySettings: input.emergencySettings,
             breakerPolicyId: this.breaker.policyId,
+            canaryPolicyId: input.canaryPolicyId ?? PREPROD_QUANTUM_CANARY_POLICY,
             maxPauseMs: input.roverMaxPauseMs ?? ROVER_MAX_PAUSE_MS,
           },
           input.network,
@@ -407,7 +468,7 @@ export class FirstLightContract {
   }
 
   /**
-   * Step 6 of deploy: Create a First Light bug bounty program vault.
+   * Create a First Light bug bounty program vault.
    * Mints `+1 P‖program_id` and locks `bountyLovelace` at `this.scripts.address`.
    */
   async createProgram(params: {
@@ -647,7 +708,7 @@ export class FirstLightContract {
       spend.plutus({
         utxo: params.programUtxo,
         script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
-        redeemer: { data: mConStr1([]) }, // Settle = Constr 1 []
+        redeemer: { data: mConStr1([]) },
         label: "program",
       }),
       spend.plutus({
@@ -660,7 +721,7 @@ export class FirstLightContract {
       }),
       mint.plutus({
         script: { code: this.scripts.mintScript, version: LANGUAGE_VERSION },
-        redeemer: { data: mConStr2([]) }, // BurnReport = Constr 2 []
+        redeemer: { data: mConStr2([]) },
         assets: { [rtNameHex]: -1n },
       }),
       ...outputs,
@@ -668,6 +729,68 @@ export class FirstLightContract {
 
     const built = await this.builder.build(parts, { payer: this.wallet });
     return { built, payoutLovelace, feeLovelace };
+  }
+
+  /**
+   * Reject a revealed report (committee action, slashed deposit -> bounty).
+   * Must satisfy `upper_bound < revealed_at + response_window`.
+   */
+  async rejectReport(params: {
+    programUtxo: UTxO;
+    reportUtxo: UTxO;
+    nowMs?: number;
+  }): Promise<{ built: BuiltTx }> {
+    const program = decodeProgramDatum(params.programUtxo.output.plutusData!);
+    const report = decodeReportDatum(params.reportUtxo.output.plutusData!);
+    if (!report.reveal) throw new Error("Cannot reject an unrevealed report");
+
+    const rawNow = params.nowMs ?? (await chainTime(this.provider));
+    const fromMs = this.alignSlotTimeMs(rawNow);
+    const deadline = report.reveal.revealedAtMs + program.responseWindowMs;
+    const until = Math.min(fromMs + TX_VALIDITY_TTL_MS, deadline - 1000);
+    if (until <= fromMs) {
+      throw new Error("Response window expired; committee can no longer Reject");
+    }
+
+    const deposit = utxoLovelace(params.reportUtxo);
+    const programOutLovelace = utxoLovelace(params.programUtxo) + deposit;
+    const nftNameHex = programNftNameHex(report.programId);
+    const nftUnit = this.scripts.policyId + nftNameHex;
+    const rtNameHex = reportTokenNameHex(report.programId);
+
+    const built = await this.builder.build(
+      [
+        ...(program.committee.kind === "key"
+          ? [guard.pubKey({ keyHash: program.committee.hash })]
+          : []),
+        spend.plutus({
+          utxo: params.programUtxo,
+          script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr1([]) },
+          label: "program",
+        }),
+        spend.plutus({
+          utxo: params.reportUtxo,
+          script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr(6, []) }, // Reject = Constr 6 []
+          label: "report",
+        }),
+        mint.plutus({
+          script: { code: this.scripts.mintScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr2([]) },
+          assets: { [rtNameHex]: -1n },
+        }),
+        output({
+          address: this.scripts.address,
+          value: { lovelace: programOutLovelace, [nftUnit]: 1n },
+          datum: { type: "inline", data: encodeProgramDatum(program) },
+          label: "programSlashed",
+        }),
+        validity({ from: fromMs, until }),
+      ],
+      { payer: this.wallet },
+    );
+    return { built };
   }
 
   /**
@@ -735,18 +858,18 @@ export class FirstLightContract {
         spend.plutus({
           utxo: params.programUtxo,
           script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr1([]) }, // Settle
+          redeemer: { data: mConStr1([]) },
           label: "program",
         }),
         spend.plutus({
           utxo: params.reportUtxo,
           script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr(8, []) }, // Claim = Constr 8 []
+          redeemer: { data: mConStr(8, []) },
           label: "report",
         }),
         mint.plutus({
           script: { code: this.scripts.mintScript, version: LANGUAGE_VERSION },
-          redeemer: { data: mConStr2([]) }, // BurnReport
+          redeemer: { data: mConStr2([]) },
           assets: { [rtNameHex]: -1n },
         }),
         ...outputs,
@@ -756,6 +879,86 @@ export class FirstLightContract {
     );
 
     return { built, payoutLovelace, feeLovelace };
+  }
+
+  /** Sponsor requests vault closure (`closing_from = Some(lower_bound)`). */
+  async requestCloseProgram(params: {
+    programUtxo: UTxO;
+    programId: string;
+    nowMs?: number;
+  }): Promise<{ built: BuiltTx; closingFromMs: number }> {
+    const program = decodeProgramDatum(params.programUtxo.output.plutusData!);
+    const rawNow = params.nowMs ?? (await chainTime(this.provider));
+    const closingFromMs = this.alignSlotTimeMs(rawNow);
+    const nftUnit = this.scripts.policyId + programNftNameHex(params.programId);
+
+    const built = await this.builder.build(
+      [
+        ...(program.sponsor.kind === "key"
+          ? [guard.pubKey({ keyHash: program.sponsor.hash })]
+          : []),
+        spend.plutus({
+          utxo: params.programUtxo,
+          script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr2([]) }, // RequestClose = Constr 2 []
+          label: "program",
+        }),
+        output({
+          address: this.scripts.address,
+          value: { lovelace: utxoLovelace(params.programUtxo), [nftUnit]: 1n },
+          datum: {
+            type: "inline",
+            data: encodeProgramDatum({ ...program, closingFromMs }),
+          },
+          label: "programClosing",
+        }),
+        validity({ from: closingFromMs, until: closingFromMs + TX_VALIDITY_TTL_MS }),
+      ],
+      { payer: this.wallet },
+    );
+    return { built, closingFromMs };
+  }
+
+  /**
+   * Sponsor closes program after grace period:
+   * `lower_bound >= closing_from + reveal_window + 2 * response_window`.
+   */
+  async closeProgram(params: {
+    programUtxo: UTxO;
+    programId: string;
+    nowMs?: number;
+  }): Promise<{ built: BuiltTx }> {
+    const program = decodeProgramDatum(params.programUtxo.output.plutusData!);
+    if (program.closingFromMs === null) {
+      throw new Error("Program has not requested closure yet");
+    }
+    const minCloseMs =
+      program.closingFromMs + program.revealWindowMs + 2 * program.responseWindowMs;
+    const rawNow = params.nowMs ?? (await chainTime(this.provider));
+    const fromMs = this.alignSlotTimeMs(Math.max(rawNow, minCloseMs));
+    const nftNameHex = programNftNameHex(params.programId);
+
+    const built = await this.builder.build(
+      [
+        ...(program.sponsor.kind === "key"
+          ? [guard.pubKey({ keyHash: program.sponsor.hash })]
+          : []),
+        spend.plutus({
+          utxo: params.programUtxo,
+          script: { code: this.scripts.spendScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr3([]) }, // Close = Constr 3 []
+          label: "program",
+        }),
+        mint.plutus({
+          script: { code: this.scripts.mintScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr3([]) }, // BurnProgram = Constr 3 []
+          assets: { [nftNameHex]: -1n },
+        }),
+        validity({ from: fromMs, until: fromMs + TX_VALIDITY_TTL_MS }),
+      ],
+      { payer: this.wallet },
+    );
+    return { built };
   }
 
   /**
@@ -819,10 +1022,14 @@ export class FirstLightContract {
     return { built, state };
   }
 
-  /** Move the Rover `(dx, dy)` while referencing Emergency Settings (and optional BROKEN UTxO). */
+  /**
+   * Move the Rover `(dx, dy)` while referencing Emergency Settings, the live
+   * quantum canary UTxO, and optional BROKEN UTxO.
+   */
   async moveRover(params: {
     roverUtxo: UTxO;
     emergencySettingsUtxo: UTxO;
+    canaryUtxo?: UTxO;
     brokenUtxo?: UTxO;
     dx: number;
     dy: number;
@@ -845,6 +1052,9 @@ export class FirstLightContract {
     const parts = [
       guard.pubKey({ keyHash: signerVkh }),
       referenceInput({ utxo: params.emergencySettingsUtxo, label: "emergencySettings" }),
+      ...(params.canaryUtxo
+        ? [referenceInput({ utxo: params.canaryUtxo, label: "canary" })]
+        : []),
       ...(params.brokenUtxo
         ? [referenceInput({ utxo: params.brokenUtxo, label: "broken" })]
         : []),

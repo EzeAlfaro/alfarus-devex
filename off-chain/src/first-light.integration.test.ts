@@ -1,7 +1,15 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { type BuiltTx, MeshWallet, YaciProvider } from "@meshsdk/core";
+import {
+  type BuiltTx,
+  MeshWallet,
+  mint,
+  output,
+  resolveNativeScriptHash,
+  TxBuilder,
+  YaciProvider,
+} from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { hasBundledBlueprint } from "./contract.js";
@@ -9,6 +17,7 @@ import {
   decodeRoverState,
   FirstLightContract,
   paymentKeyHashOfAddress,
+  stakeKeyHashOfAddress,
   utxoLovelace,
 } from "./first-light.js";
 import {
@@ -29,13 +38,15 @@ import {
 } from "./settings.js";
 
 // End-to-end integration test for First Light on a real Yaci DevKit devnet:
-//   (1) Deploy Economic Settings (24h delay), Emergency Settings (0 delay),
-//       first_light(econ), breaker(2), and rover(1, ...).
+//   (1) Mint a local test canary token, deploy Economic Settings (24h delay),
+//       Emergency Settings (0 delay), first_light(econ), breaker(2), and
+//       rover(1, ..., testCanaryPolicy, 3_600_000).
 //   (2) Create a First Light bounty program.
 //   (3) Execute commit -> reveal -> accept and verify hunter + treasury payouts.
-//   (4) Move Rover while unpaused, verify move fails under active Emergency
-//       pause window, unpause, trigger Breaker(2) BROKEN token, and verify
-//       move fails with BROKEN as reference input.
+//   (4) Move Rover while unpaused + canary present; verify failure when:
+//         a) canary reference input is omitted,
+//         b) Emergency pause window is active,
+//         c) BROKEN token is referenced.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -80,7 +91,12 @@ async function poll<T>(
 async function createFundedWallet(
   provider: YaciProvider,
   topupsAda: string[],
-): Promise<{ wallet: MeshWallet; address: string; vkh: string }> {
+): Promise<{
+  wallet: MeshWallet;
+  address: string;
+  vkh: string;
+  stakeHash: string | null;
+}> {
   const brewed = MeshWallet.brew();
   const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
   const wallet = new MeshWallet({
@@ -98,16 +114,23 @@ async function createFundedWallet(
     () => provider.fetchAddressUTxOs(address),
     (utxos) => utxos.length >= topupsAda.length,
   );
-  return { wallet, address, vkh: paymentKeyHashOfAddress(address) };
+  const stake = stakeKeyHashOfAddress(address);
+  return {
+    wallet,
+    address,
+    vkh: paymentKeyHashOfAddress(address),
+    stakeHash: stake.hash,
+  };
 }
 
 (canRun ? describe : describe.skip)("First Light E2E on Yaci DevKit", () => {
-  it("runs full deploy, commit-reveal-accept payouts, pause window, and breaker(2)", async () => {
+  it("runs full deploy with test canary, commit-reveal-accept payouts, pause, breaker, and missing-canary checks", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
 
     const admin = await createFundedWallet(provider, ["10", "10000", "10000"]);
     const hunter = await createFundedWallet(provider, ["10", "1000"]);
     const treasury = await createFundedWallet(provider, ["5"]);
+    const canaryHolder = await createFundedWallet(provider, ["5"]);
 
     const network = await resolveNetwork(
       {
@@ -119,8 +142,34 @@ async function createFundedWallet(
     );
 
     // -------------------------------------------------------------------------
+    // (0) Mint a test canary token on the devnet (native sig script)
+    // -------------------------------------------------------------------------
+    const canaryScript = { type: "sig" as const, keyHash: admin.vkh };
+    const testCanaryPolicyId = resolveNativeScriptHash(canaryScript);
+    const canaryBuilder = new TxBuilder({ network, provider });
+    const mintCanaryBuilt = await canaryBuilder.build(
+      [
+        mint.native({
+          script: canaryScript,
+          assets: { "": 1n },
+        }),
+        output({
+          address: canaryHolder.address,
+          value: { lovelace: 2_000_000n, [testCanaryPolicyId]: 1n },
+        }),
+      ],
+      { payer: admin.wallet },
+    );
+    const canaryTx = await signAndSubmit(mintCanaryBuilt);
+    await waitForTx(provider, canaryTx, canaryHolder.address);
+    const canaryUtxo = (
+      await provider.fetchAddressUTxOs(canaryHolder.address, testCanaryPolicyId)
+    ).find((u) => u.input.txHash === canaryTx);
+    expect(canaryUtxo).toBeDefined();
+
+    // -------------------------------------------------------------------------
     // (1) Deploy Economic Settings (24h delay), Emergency Settings (0 delay),
-    //     first_light(econ), breaker(2), and rover(1, ...)
+    //     first_light(econ), breaker(2), and rover(1, ..., testCanaryPolicy)
     // -------------------------------------------------------------------------
     const feeBps = 500; // 5%
     const econLaunch = await launchEconomicSettings({
@@ -169,7 +218,9 @@ async function createFundedWallet(
       wallet: admin.wallet,
       econSettings: econSettings.ref,
       emergencySettings: emSettings.ref,
+      stakeCredentialHash: admin.stakeHash ?? undefined,
       breakerPrefixBytes: 2,
+      canaryPolicyId: testCanaryPolicyId,
       roverVersion: 1,
       roverMaxPauseMs: ROVER_MAX_PAUSE_MS,
     });
@@ -180,7 +231,9 @@ async function createFundedWallet(
       wallet: hunter.wallet,
       econSettings: econSettings.ref,
       emergencySettings: emSettings.ref,
+      stakeCredentialHash: admin.stakeHash ?? undefined,
       breakerPrefixBytes: 2,
+      canaryPolicyId: testCanaryPolicyId,
       roverVersion: 1,
       roverMaxPauseMs: ROVER_MAX_PAUSE_MS,
     });
@@ -193,8 +246,9 @@ async function createFundedWallet(
     });
     const roverLockTx = await signAndSubmit(lockRes.built);
     await waitForTx(provider, roverLockTx, admin.address);
-    const roverUtxos0 = await provider.fetchAddressUTxOs(adminContract.rover!.address);
-    const roverUtxo0 = roverUtxos0.find((u) => u.input.txHash === roverLockTx);
+    const roverUtxo0 = (await provider.fetchAddressUTxOs(adminContract.rover!.address)).find(
+      (u) => u.input.txHash === roverLockTx,
+    );
     expect(roverUtxo0).toBeDefined();
 
     // -------------------------------------------------------------------------
@@ -276,7 +330,6 @@ async function createFundedWallet(
     const acceptTx = await signAndSubmit(acceptRes.built);
     await waitForTx(provider, acceptTx, admin.address);
 
-    // Verify outputs of acceptTx: hunter got payout+deposit, treasury got fee, program kept remainder
     const acceptOutputs = await provider.fetchUTxOs(acceptTx);
     const hunterOut = acceptOutputs.find(
       (u) => u.output.address === hunter.address && utxoLovelace(u) >= 22_000_000n,
@@ -298,12 +351,13 @@ async function createFundedWallet(
     expect(treasuryAfter - treasuryBefore).toBe(1_000_000n);
 
     // -------------------------------------------------------------------------
-    // (4) Rover: moves when unpaused, fails under Emergency pause window,
-    //     unpauses, and fails when BROKEN token is referenced.
+    // (4) Rover: moves with canary, FAILS without canary, FAILS when paused,
+    //     and FAILS when BROKEN token is referenced.
     // -------------------------------------------------------------------------
     const move1 = await adminContract.moveRover({
       roverUtxo: roverUtxo0!,
       emergencySettingsUtxo: emInitial.utxo,
+      canaryUtxo: canaryUtxo!,
       dx: 1,
       dy: 0,
     });
@@ -315,7 +369,17 @@ async function createFundedWallet(
     expect(roverUtxo1).toBeDefined();
     expect(decodeRoverState(roverUtxo1!.output.plutusData!)).toMatchObject({ x: 1, y: 0 });
 
-    // Helper to update Emergency Settings with fast 15s proposal TTL on 1s-slot devnet
+    // Missing canary reference input MUST fail script evaluation
+    await expect(
+      adminContract.moveRover({
+        roverUtxo: roverUtxo1!,
+        emergencySettingsUtxo: emInitial.utxo,
+        dx: 0,
+        dy: 1,
+      }),
+    ).rejects.toThrow();
+
+    // Activate Emergency Pause window -> moveRover MUST fail even with canary
     const setPauseWindow = async (pausedAt: number, pauseUntil: number) => {
       const prop = await emSettings.proposePauseWindow(
         { pausedAt, pauseUntil },
@@ -333,21 +397,22 @@ async function createFundedWallet(
     expect(isPauseWindowActive(pausedWindow, nowChain)).toBe(true);
     const emPaused = await setPauseWindow(pausedWindow.pausedAt, pausedWindow.pauseUntil);
 
-    // While paused, moveRover MUST fail script evaluation
     await expect(
       adminContract.moveRover({
         roverUtxo: roverUtxo1!,
         emergencySettingsUtxo: emPaused.utxo,
+        canaryUtxo: canaryUtxo!,
         dx: 0,
         dy: 1,
       }),
     ).rejects.toThrow();
 
-    // Unpause Emergency Settings -> Rover moves again
+    // Unpause -> Rover moves again when canary is present
     const emUnpaused = await setPauseWindow(0, 0);
     const move2 = await adminContract.moveRover({
       roverUtxo: roverUtxo1!,
       emergencySettingsUtxo: emUnpaused.utxo,
+      canaryUtxo: canaryUtxo!,
       dx: 0,
       dy: 1,
     });
@@ -380,6 +445,7 @@ async function createFundedWallet(
       adminContract.moveRover({
         roverUtxo: roverUtxo2!,
         emergencySettingsUtxo: emUnpaused.utxo,
+        canaryUtxo: canaryUtxo!,
         brokenUtxo: brokenUtxo!,
         dx: -1,
         dy: 0,

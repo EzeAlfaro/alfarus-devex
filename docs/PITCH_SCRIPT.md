@@ -1,62 +1,57 @@
-# First Light — Pitch Script (3:30 min)
+# First Light — Guion de Pitch (3:30 min)
 
-**Team:** Alfarus (`github.com/EzeAlfaro/alfarus-devex`)  
-**Track:** Cardano DevX Hackathon 2026 · Built on Cardano Preprod with `cardano-init` & `ContractsLibrary`
-
----
-
-## [0:00 – 0:45] Opening Hook — Galileo's Anagram
-
-> "In 1610, Galileo Galilei pointed his telescope at Venus and saw something that shattered the geocentric model: Venus has phases, just like the Moon.
->
-> He had a huge problem. If he published immediately without verifying his observations, someone else could steal credit—or worse, rush out a flawed claim. If he stayed silent, another astronomer could scoop him.
->
-> So Galileo invented history's first cryptographic **commit-reveal scheme**. He sent Johannes Kepler a Latin anagram:
->
-> *'Haec immatura a me iam frustra leguntur o.y.'* — *'These things are still immature and read in vain by me.'*
->
-> Months later, once his evidence was airtight, Galileo rearranged the exact same letters to reveal:
->
-> *'Cynthiae figuras aemulatur mater amorum'* — *'The mother of love [Venus] emulates the figures of Cynthia [the Moon].'*
->
-> In astronomy, **First Light** is the moment a new telescope opens its shutter for the very first time. We built **First Light** on Cardano to solve the exact same dilemma in Web3 security."
+**Equipo:** Alfarus (`github.com/EzeAlfaro/alfarus-devex`)  
+**Track:** Cardano DevX Hackathon 2026 · Cardano Preprod (`cardano-init` + `ContractsLibrary`)
 
 ---
 
-## [0:45 – 1:35] The Problem — The Bug Bounty Standoff
+## [0:00 – 0:40] Apertura — El Anagrama de Galileo
 
-> "Every DeFi protocol needs white-hat hackers and autonomous security agents. Yet traditional bug bounties are broken on both sides:
+> "En 1610, Galileo Galilei apuntó su telescopio a Venus y descubrió que tenía fases, igual que la Luna.
 >
-> 1. **For researchers and AI security agents:** If you submit a zero-day on-chain or in a public mempool, MEV bots and copycats can front-run your exploit or steal your proof of discovery. If you report off-chain via email, you trust the protocol not to silently patch and stiff you.
-> 2. **For protocols:** Once a critical vulnerability is discovered, funds remain exposed while governance scrambles to freeze withdrawals.
+> Tenía un dilema: si publicaba sin terminar de verificar, otro podía robarle el mérito o refutarlo; si callaba, otro astrónomo podía adelantársele.
 >
-> Cardano's deterministic **eUTxO model** and `ContractsLibrary` give us the cleanest possible primitive to fix both sides at once."
+> Entonces inventó el primer esquema criptográfico **commit-reveal** de la historia. Le envió a Kepler un anagrama en latín:
+> *'Haec immatura a me iam frustra leguntur o.y.'*
+>
+> Meses después, con la evidencia cerrada, reordenó las mismas letras y reveló:
+> *'Cynthiae figuras aemulatur mater amorum'* — Venus imita las figuras de la Luna.
+>
+> En astronomía, **First Light** es el instante en que un telescopio abre su obturador por primera vez. Nosotros trajimos ese mecanismo a Cardano para resolver la seguridad DeFi."
 
 ---
 
-## [1:35 – 2:35] Solution & Architecture — How First Light Works
+## [0:40 – 1:25] "La alarma del ecosistema"
 
-> "**First Light** is a non-custodial, commit-reveal bug bounty vault on **Cardano Preprod**, scaffolded with `cardano-init` and gated by IOG's `ContractsLibrary::Settings`.
+> "En esta hackatón vimos algo llamativo: **cada uno de los 187 proyectos tiene un interruptor de emergencia (la pausa de `Settings`). Ninguno tiene una alarma. First Light es la alarma.**
 >
-> It works in three steps:
+> En el centro está **First Light**, y alrededor funcionan tres alarmas reales on-chain:
+> 1. **Un humano (o agente) sella un bug** mediante commit-reveal (`blake2b_256(report_digest ‖ salt)`): en la cadena solo viaja el digest, sin filtrar el exploit al mempool.
+> 2. **Una prueba matemática (`Breaker`):** cualquiera que presente una colisión de hash mintea un token `BROKEN` permanente y frena al consumidor al instante, sin guardianes.
+> 3. **Un canario cuántico externo:** nuestro `Rover` exige como reference input el canario cuántico real v2 de `cardanobikes` en Preprod (`742cfbac…145c`); si alguien quiebra la criptografía, el canario muere y el protocolo se congela solo.
 >
-> 1. **Vault Locking:** A protocol locks ADA rewards into an Aiken **Bounty Vault** UTxO with explicit commit and reveal windows.
-> 2. **Blind Commit (`blake2b_256`):** Our autonomous **Hunter Agent**—or any white-hat researcher—hashes the exploit PoC concatenated with a 32-byte secret salt: `blake2b_256(report || salt)`. Only that 32-byte hash goes on-chain. Zero exploit details leak.
-> 3. **Verified Reveal & Emergency Pause:** When the reveal window opens, the Hunter submits the report and salt. The validator verifies the hash on-chain and checks the **`ContractsLibrary` `Settings` reference input**. If a critical bug triggers `pause_protocol = true`, emergency pause gates redemptions across the protocol safely within the `applyDelay` governance window."
+> Alrededor de esa alarma, First Light expone conectores *compatibles* —no socios— con el ecosistema: seguros paramétricos (K0NGO, CushionLend Shield), identidad (Veridian/KERI), feeds de precios (Dwelt), escáneres (UTXORA) y `webhook-relay`."
 
 ---
 
-## [2:35 – 3:15] Live Demo Walkthrough (Preprod + Hunter Agent + Dashboard)
+## [1:25 – 2:10] Arquitectura Dual & Autoauditoría
 
-> "Let's look at it live:
-> - Here in the **First Light Preprod Observatory** (`just frontend`), we connect directly to **Cardano Preprod** via keyless Koios or Blockfrost—no Demeter lock-in.
-> - You see the live Preprod block height, the `ContractsLibrary` `Settings` pause banner, active Bounty Vaults, and every Commit-Reveal tx hash linked straight to **Cardanoscan Preprod**.
-> - In the terminal, we run `npm run hunter -- demo`: the Hunter Agent generates a fresh 32-byte salt, produces the `blake2b_256` commitment, and proves that even a 1-character tamper fails verification."
+> "Separamos las reglas en dos instancias de `ContractsLibrary::Settings`:
+> - **Settings económica (`apply_delay` ≥ 24 h):** fee en bps y tesoro, leída por el vault de `first_light` en cada `Accept` o `Claim`.
+> - **Settings de emergencia (`apply_delay = 0`):** una ventana `{paused_at, pause_until}` con tope máximo que expira sola, leída por `rover`.
+>
+> Y nos aplicamos nuestra propia medicina: al **autoauditar** nuestro contrato encontramos y cerramos **dos agujeros reales**:
+> 1. Un comité podía esperar a que venciera el plazo de respuesta y hacer `Reject` tardío para quedarse con el depósito del hunter: acotamos `Reject` a `upper_bound < revealed_at + response_window`.
+> 2. Un sponsor podía iniciar el cierre del vault y ganarle en carrera a una revelación legítima: extendimos `Close` a `closing_from + reveal_window + 2 × response_window`.
+> Cada uno quedó blindado con su propio test en Aiken y verificado end-to-end contra **Yaci DevKit**."
 
 ---
 
-## [3:15 – 3:35] DevEx Impact & Closing
+## [2:10 – 3:10] Demo & Visión: De las Alarmas a las Misiones
 
-> "Along the way, we stress-tested `cardano-init` on Windows and documented concrete DevEx improvements in `DEVEX-FEEDBACK.md`—from switching defaults from `preview` to `preprod`, adding official Blockfrost and keyless Koios support, to shipping a browser dashboard out of the box.
+> "En nuestro dashboard de Preprod (`first-light.pages.dev`) ven la telemetría en vivo por Koios/Blockfrost, el banner de emergencia con cuenta regresiva que expira sola, el estado vivo del canario cuántico y la prueba en tiempo real de `Breaker(2)` encontrando colisiones en milisegundos.
 >
-> Just like Galileo's anagram proved discovery before the world was ready to see it, **First Light** lets security researchers prove exploits safely, and lets Cardano protocols sleep soundly. Thank you."
+> Y hacia adelante, First Light escala del bug bounty a **Misiones** coordinadas de investigación:
+> **La comunidad mostró que agentes de IA coordinados pueden portar un juego entero de una plataforma a otra. Imaginen ese poder apuntado a la ciencia.**
+>
+> Con First Light, cualquier equipo o investigador puede sellar un hallazgo como Galileo, cobrar sin confiar en un tercero, y darle al ecosistema Cardano la alarma que le faltaba. Muchas gracias."
