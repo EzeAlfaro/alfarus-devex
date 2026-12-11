@@ -33,3 +33,6 @@ Thumbs.db
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+
+# TypeScript incremental build info
+*.tsbuildinfo

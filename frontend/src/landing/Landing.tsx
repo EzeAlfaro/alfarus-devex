@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { App as MissionControl } from "../App";
-import { Anagram } from "./Anagram";
-import { Constellation } from "./Constellation";
+import { Film } from "./Film";
 import { RoverSim } from "./RoverSim";
-import { Starfield } from "./Starfield";
 import { Swarm } from "./Swarm";
 
 const ART: Record<string, ReactNode> = {
@@ -95,36 +93,31 @@ const WORLD = [
 export function Landing() {
   return (
     <div className="fl">
-      <header className="fl-hero">
-        <Starfield />
-        <div className="fl-hero-art" aria-hidden="true" />
-        <nav className="fl-nav" aria-label="Main">
-          <span className="fl-wordmark">First Light</span>
-          <div className="fl-nav-links">
-            <a href="#rover">Demo</a>
-            <a href="#world">For the world</a>
-            <a href="#mission-control">Mission control</a>
-          </div>
-        </nav>
-        <div className="fl-hero-inner">
-          <Anagram />
-          <h1 className="fl-title">The one who sees it first, gets paid.</h1>
-          <p className="fl-lede">
-            First Light lets anyone, human or AI agent, prove they found something first
-            without revealing it, freeze what’s at risk, and get paid by a contract on Cardano.
-          </p>
-          <div className="fl-hero-actions">
-            <a className="fl-btn fl-btn-primary" href="#rover">
-              Try the rover demo
-            </a>
-            <a className="fl-btn fl-btn-ghost" href="#mission-control">
-              Open mission control
-            </a>
-          </div>
+      <nav className="fl-nav" aria-label="Main">
+        <span className="fl-wordmark">First Light</span>
+        <div className="fl-nav-links">
+          <a href="#play">Play it</a>
+          <a href="#world">For the world</a>
+          <a href="#mission-control">Live on preprod</a>
         </div>
-      </header>
+      </nav>
+
+      <Film />
 
       <main>
+        <section id="play" className="fl-section fl-rover-section" aria-labelledby="rover-title">
+          <div className="fl-section-head">
+            <h2 id="rover-title" className="fl-h2">
+              Now play it yourself
+            </h2>
+            <p>
+              Each step is a real transaction that ran on Cardano preprod: commit, guardian pause,
+              a blocked attack, reveal, payout. The hashes are in the live panel below.
+            </p>
+          </div>
+          <RoverSim />
+        </section>
+
         <section className="fl-section fl-moves" aria-labelledby="moves-title">
           <h2 id="moves-title" className="fl-h2">
             Four moves, each one a transaction
@@ -140,33 +133,6 @@ export function Landing() {
               </li>
             ))}
           </ol>
-        </section>
-
-        <section id="rover" className="fl-section fl-rover-section" aria-labelledby="rover-title">
-          <div className="fl-section-head">
-            <h2 id="rover-title" className="fl-h2">
-              Stop a hijacked rover
-            </h2>
-            <p>
-              The same steps ran on Cardano preprod: commit, guardian pause, a blocked attack,
-              reveal, payout. Every transaction is linked in mission control below.
-            </p>
-          </div>
-          <RoverSim />
-        </section>
-
-        <section className="fl-section fl-alarm" aria-labelledby="alarm-title">
-          <div className="fl-section-head">
-            <h2 id="alarm-title" className="fl-h2">
-              Every protocol has a switch. First Light is the alarm.
-            </h2>
-            <p>
-              Each project in this hackathon ships with an emergency pause. None ships with a way
-              to decide who pulls it, when, and on what evidence. On preprod, First Light froze the
-              template’s own gift card without changing a line of its code.
-            </p>
-          </div>
-          <Constellation />
         </section>
 
         <section id="world" className="fl-section fl-world" aria-labelledby="world-title">
@@ -226,14 +192,12 @@ export function Landing() {
         </section>
       </main>
 
-      <section id="mission-control" className="fl-mission" aria-label="Mission control: live preprod data">
+      <section id="mission-control" className="fl-mission" aria-label="Live preprod data">
         <MissionControl />
       </section>
 
       <footer className="fl-footer">
-        <p className="fl-footer-quote">
-          Galileo had to hide what he saw. Nobody should have to anymore.
-        </p>
+        <p className="fl-footer-quote">Galileo had to hide what he saw. Nobody should have to anymore.</p>
         <p>
           Built by Eze Alfaro (team Alfarus) for the Cardano DevX Hackathon 2026 ·{" "}
           <a href="https://github.com/EzeAlfaro/alfarus-devex">Source on GitHub</a> · Business Source License 1.1
