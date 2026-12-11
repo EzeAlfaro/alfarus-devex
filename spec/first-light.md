@@ -153,7 +153,11 @@ prefix so a collision can be found live.
 
 A rover on Mars takes commands from a UTxO. Datum `{ x, y, commander }`,
 redeemer `Move { dx, dy }`. Every move requires: not paused (emergency
-Settings, §4) and no `BROKEN` token among reference inputs. Version 1 has a
+Settings, §4), no `BROKEN` token among reference inputs, and an external
+**canary** still alive: a reference input holding a token of
+`canary_policy`. On preprod this is cardanobikes' quantum canary, whose token
+is burned if anyone solves the discrete log behind it; from then on no
+transaction can show it, so the rover freezes by itself. Version 1 has a
 **seeded bug**: it never checks the commander's signature. Version 2 fixes it.
 
 ## 6. Invariants
@@ -195,5 +199,4 @@ Settings, §4) and no `BROKEN` token among reference inputs. Version 1 has a
 ## 9. Out of scope (hackathon)
 
 Encrypted delivery of the report to the committee (off-chain, as Hats Finance
-does), reputation, and listening to external canaries (e.g. a quantum canary
-token as one more pause trigger) are roadmap items.
+does) and reputation are roadmap items.

@@ -1,5 +1,6 @@
 //// Time, pause and Settings helpers shared by First Light validators.
 
+use aiken/collection/dict
 use aiken/collection/list
 use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/assets.{AssetName, PolicyId}
@@ -88,6 +89,18 @@ pub fn broken(tx: Transaction, breaker_policy: PolicyId) -> Bool {
 }
 
 pub const broken_name: ByteArray = "BROKEN"
+
+/// Is an external canary still alive? A canary (e.g. cardanobikes'
+/// quantum canary on preprod) is a UTxO holding a token that is burned when
+/// someone breaks the cryptography it guards. While alive, a transaction can
+/// show it as a reference input; once claimed, nobody can. Consumers that
+/// require it therefore freeze automatically on a break.
+pub fn canary_alive(tx: Transaction, canary_policy: PolicyId) -> Bool {
+  list.any(
+    tx.reference_inputs,
+    fn(input) { assets.tokens(input.output.value, canary_policy) != dict.empty },
+  )
+}
 
 /// Read the protocol economics from the economic Settings.
 pub fn economics(
