@@ -76,10 +76,10 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 | Reveal | report (`RevealReport`) | program | – | report, same value, `reveal = Some(Reveal(digest, lower_bound))` | upper bound < `committed_at + reveal_window`; hunter signs |
 | Accept | program (`Settle`), report (`Accept`) | economic Settings | `-1 R‖id` (`BurnReport`) | program (same datum, ≥ in − payout − fee), hunter ≥ payout + deposit, treasury ≥ fee | committee signs (or its script withdraws 0) |
 | Claim | program (`Settle`), report (`Claim`) | economic Settings | `-1 R‖id` | as Accept with tier 0, 100 % | lower bound ≥ `revealed_at + response_window`; hunter signs |
-| Reject | program (`Settle`), report (`Reject`) | – | `-1 R‖id` | program ≥ in + deposit | committee |
+| Reject | program (`Settle`), report (`Reject`) | – | `-1 R‖id` | program ≥ in + deposit | committee; upper bound < `revealed_at + response_window` |
 | Expire | program (`Settle`), report (`Expire`) | – | `-1 R‖id` | program ≥ in + deposit | lower bound ≥ `committed_at + reveal_window` |
 | Request close | program (`RequestClose`) | – | – | program, `closing_from = Some(lower_bound)` | sponsor |
-| Close | program (`Close`) | – | `-1 P‖id` (`BurnProgram`) | anywhere | lower bound ≥ `closing_from + reveal_window + response_window`; sponsor |
+| Close | program (`Close`) | – | `-1 P‖id` (`BurnProgram`) | anywhere | lower bound ≥ `closing_from + reveal_window + 2 × response_window`; sponsor |
 | Break | funds | – | `+1 BROKEN` (`Proof`) | BROKEN locked at breaker address | – |
 | Move rover | rover (`Move`) | emergency Settings (+ BROKEN if any) | – | rover, same value, moved datum | finite validity range; a signer |
 
