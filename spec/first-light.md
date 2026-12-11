@@ -160,6 +160,18 @@ is burned if anyone solves the discrete log behind it; from then on no
 transaction can show it, so the rover freezes by itself. Version 1 has a
 **seeded bug**: it never checks the commander's signature. Version 2 fixes it.
 
+### 5.e The template gift card, unmodified: any project can plug in
+
+`cardano-init` ships every project with a gift card whose `redeem` validator
+refuses to release funds while its contracts-library Settings says
+`pause_protocol = True`. We keep it **exactly as generated** and deploy its
+Settings with `apply_delay = 0` and the **guardians** as `propose_auth` /
+`apply_auth`. When a hunter commits a critical finding against it, the
+guardians flip `pause_protocol` and the gift card stops. This is the claim "every
+project has a switch, First Light is the alarm" shown with zero code changes to
+the protected protocol (its pause cannot expire on its own: that is the
+template's design; see `docs/DEVEX-FEEDBACK-ONCHAIN.md`).
+
 ## 6. Invariants
 
 1. A bounty is paid only for a commitment that existed **before** the reveal,
