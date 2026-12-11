@@ -90,17 +90,8 @@ pub fn paused_by_guardians(
   window_active(window, tx, max_pause)
 }
 
-/// Is a BROKEN token (proof of a hash collision) among the reference inputs?
-pub fn broken(tx: Transaction, breaker_policy: PolicyId) -> Bool {
-  list.any(
-    tx.reference_inputs,
-    fn(input) {
-      assets.quantity_of(input.output.value, breaker_policy, broken_name) > 0
-    },
-  )
-}
-
-pub const broken_name: ByteArray = "BROKEN"
+/// Asset name of the breaker's ALIVE token (see validators/breaker.ak).
+pub const alive_name: ByteArray = "ALIVE"
 
 /// Is an external canary still alive? A canary (e.g. cardanobikes'
 /// quantum canary on preprod) is a UTxO holding a token that is burned when

@@ -1,7 +1,10 @@
 //// Rover: the demo protocol First Light protects (spec/first-light.md §5.d).
 //// A rover on Mars moves one cell per command. Every move is refused while
-//// the guardians' pause window is active (emergency Settings) or a BROKEN
-//// token exists, or an external canary (e.g. a quantum canary) has died. `version = 1` ships a realistic, seeded bug: it only checks
+//// the guardians' pause window is active (emergency Settings), or the
+//// breaker's ALIVE token was burned by a collision proof, or an external
+//// canary (e.g. a quantum canary) has died. Both "alive" checks require the
+//// token as a reference input: a transaction can always leave a token *out*,
+//// so only presence can be enforced. `version = 1` ships a realistic, seeded bug: it only checks
 //// that *someone* signed, not that the commander did. `version = 2` fixes it.
 
 use aiken/collection/list
@@ -11,7 +14,7 @@ use cardano/address
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction}
 use contracts_library/settings/types.{SettingsDatum} as settings_types
-use first_light/guards.{broken_name}
+use first_light/guards.{alive_name}
 use first_light/types.{EmergencySettings, PauseWindow}
 
 pub type RoverState {
@@ -64,7 +67,7 @@ validator rover(
         emergency_name,
         max_pause,
       ),
-      !guards.broken(tx, breaker_policy),
+      guards.canary_alive(tx, breaker_policy),
       guards.canary_alive(tx, canary_policy),
       authorized,
       step_ok(dx),
@@ -126,13 +129,13 @@ fn emergency_ref(window: PauseWindow) -> transaction.Input {
   }
 }
 
-fn broken_ref() -> transaction.Input {
+fn alive_ref() -> transaction.Input {
   transaction.Input {
     output_reference: OutputReference(#"bb", 0),
     output: transaction.Output {
       address: address.from_script(br_policy),
       value: assets.from_lovelace(2_000_000)
-        |> assets.add(br_policy, broken_name, 1),
+        |> assets.add(br_policy, alive_name, 1),
       datum: transaction.NoDatum,
       reference_script: None,
     },
@@ -170,10 +173,12 @@ fn move_tx(
         output: rover_out(0, 0),
       },
     ],
+    // After a collision proof the ALIVE token is burned: no transaction
+    // can show it any more.
     reference_inputs: if is_broken {
-      [emergency_ref(window), broken_ref(), canary_ref()]
-    } else {
       [emergency_ref(window), canary_ref()]
+    } else {
+      [emergency_ref(window), alive_ref(), canary_ref()]
     },
     outputs: [rover_out(to_x, 0)],
     extra_signatories: [signer],
@@ -223,7 +228,7 @@ test endless_pause_is_ignored() {
   drive(2, move_tx(commander_key, PauseWindow(0, 999_999_999_999), False, 1), 1)
 }
 
-test broken_token_freezes_rover() fail {
+test burned_alive_freezes_rover() fail {
   drive(2, move_tx(commander_key, no_pause(), True, 1), 1)
 }
 
@@ -241,7 +246,10 @@ test dead_canary_freezes_rover() fail {
   let tx = move_tx(commander_key, no_pause(), False, 1)
   drive(
     2,
-    Transaction { ..tx, reference_inputs: [emergency_ref(no_pause())] },
+    Transaction {
+      ..tx,
+      reference_inputs: [emergency_ref(no_pause()), alive_ref()],
+    },
     1,
   )
 }

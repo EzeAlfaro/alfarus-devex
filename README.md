@@ -26,7 +26,8 @@ Meanwhile the bug stays open. First Light replaces hope with a contract:
    back. If the committee stays silent, the hunter claims the base tier alone.
 
 And when the finding is a **mathematical proof**, no guardian is needed: a
-hash collision mints a `BROKEN` token that freezes the protocol on the spot,
+hash collision burns the breaker's `ALIVE` token, which freezes every protected
+protocol on the spot,
 and an external **quantum canary** dying does the same.
 
 **Every project in this hackathon ships with an emergency switch (the
@@ -101,7 +102,7 @@ just -f off-chain/Justfile deploy-preprod --dry-run
 | Piece | What it does | Spec |
 |-------|--------------|------|
 | `first_light` | Program vaults and reports in **one** multi-purpose validator: program NFT `"P"‖id`, report token `"R"‖id`. Commit, reveal, accept / reject / claim / expire, notice period before closing. | [§5.a–b](spec/first-light.md) |
-| `breaker` | Guardian-free pause: mints a permanent `BROKEN` token only against a hash-collision proof. | [§5.c](spec/first-light.md) |
+| `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
 | `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 
@@ -113,17 +114,19 @@ script, withdraw-0) for every role. Off-chain ABI:
 
 ## Security
 
-- **75 on-chain tests**, one or more per threat in the
+- **78 on-chain tests**, one or more per threat in the
   [threat model](spec/first-light.md#7-threat-model): spam below the deposit,
   back-dated commits, wrong salt, draining the vault, skipping the protocol
   fee, double settlement in one transaction, rug-pull before notice, a hijacked
-  quorum's endless pause, BROKEN and dead-canary freezes.
+  quorum's endless pause, collision-proof and dead-canary freezes.
 - **Self-audit.** Reviewing our own code we found and closed: a silent committee
   could wait for the hunter's claim and reject at the last second to keep the
   deposit (`Reject` now closes with the response window); a sponsor could close
   the vault in the same instant a claim became possible (extra grace period);
   descending tiers would pay the top tier on silence (tiers must ascend); and
-  timestamps taken from a transaction's validity start could be back-dated to
+  the first breaker design was bypassable (a `BROKEN` flag can simply be left
+  out of a transaction, so it now burns an `ALIVE` token that consumers must
+  show); and timestamps taken from a transaction's validity start could be back-dated to
   fake priority, skip the committee or skip the closing notice (time-recording
   transactions now need a validity window of at most 20 minutes). Each fix has a
   failing-attack test.

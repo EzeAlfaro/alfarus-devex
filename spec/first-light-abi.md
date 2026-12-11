@@ -11,7 +11,7 @@ validity interval of at most 20 minutes** (`upper − lower ≤ 1_200_000`). `Op
 | Blueprint title | Parameters | Notes |
 |---|---|---|
 | `first_light.first_light.{mint,spend}` | `econ_policy`, `econ_name` | One hash = script address = policy of program NFTs and report tokens. |
-| `breaker.breaker.{mint,spend}` | `prefix_bytes` | Demo: `2` (a collision is found in a few hundred tries). |
+| `breaker.breaker.{mint,spend}` | `seed` (OutputReference), `prefix_bytes` | Demo: `prefix_bytes = 2` (a collision is found in a few hundred tries). |
 | `rover.rover.spend` | `version`, `emergency_policy`, `emergency_name`, `breaker_policy`, `canary_policy`, `max_pause` | Demo: `version = 1` (seeded bug), `max_pause = 3_600_000`, `canary_policy` = cardanobikes' real v2 quantum canary on preprod: `742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c` (UTxO `1b057c27…#0`, see their README). |
 
 ## Names
@@ -63,7 +63,8 @@ SpendAction (first_light spend):
   Accept        = Constr 5 [severity, share_bps]
   Reject 6 | Expire 7 | Claim 8
 
-Proof (breaker mint) = Constr 0 [first, second]
+BreakerAction (breaker mint): Arm = Constr 0 [] | Break = Constr 1 []
+Proof (breaker spend) = Constr 0 [first, second]
 Move  (rover spend)  = Constr 0 [dx, dy]
 ```
 
@@ -81,8 +82,9 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 | Expire | program (`Settle`), report (`Expire`) | – | `-1 R‖id` | program ≥ in + deposit | lower bound ≥ `committed_at + reveal_window` |
 | Request close | program (`RequestClose`) | – | – | program, `closing_from = Some(lower_bound)` | sponsor |
 | Close | program (`Close`) | – | `-1 P‖id` (`BurnProgram`) | anywhere | lower bound ≥ `closing_from + reveal_window + 2 × response_window`; sponsor |
-| Break | funds | – | `+1 BROKEN` (`Proof`) | BROKEN locked at breaker address | – |
-| Move rover | rover (`Move`) | emergency Settings, the canary UTxO (+ BROKEN if any) | – | rover, same value, moved datum | finite validity range; a signer |
+| Arm breaker | `seed` UTxO | – | `+1 ALIVE` (`Arm`) | ALIVE (+ ada only) locked at breaker address | – |
+| Break | ALIVE UTxO (spend redeemer `Proof`) | – | `-1 ALIVE` (`Break`) | anywhere | – |
+| Move rover | rover (`Move`) | emergency Settings, the breaker's ALIVE UTxO, the canary UTxO | – | rover, same value, moved datum | finite validity range; a signer |
 
 `payout = tiers[severity] × share_bps / 10000`, `fee = payout × fee_bps / 10000`.
 
@@ -90,7 +92,7 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 
 1. Economic Settings (`apply_delay` ≥ 24 h) → its NFT policy/name.
 2. `first_light(econ_policy, econ_name)`.
-3. `breaker(2)`.
+3. `breaker(seed, 2)`, then the Arm transaction (mint ALIVE).
 4. Emergency Settings (`apply_delay = 0`, auth = guardians) with the unpaused value.
 5. `rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000)`, then lock the rover UTxO.
 6. Create a program for the rover with a bounty.

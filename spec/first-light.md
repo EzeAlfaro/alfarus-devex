@@ -28,7 +28,8 @@ contracts-library:
 
 A second, guardian-free path exists for findings that are **mathematical
 proofs**: anyone who presents a hash collision for the configured hash mints a
-`BROKEN` token, which is locked forever and freezes the protected protocol.
+breaker's single `ALIVE` token to be burned, which freezes every protocol that
+requires it.
 
 ## 2. Actors
 
@@ -48,7 +49,8 @@ proofs**: anyone who presents a hash collision for the configured hash mints a
 - **Report token**: minted by `report_token` on every valid commit, burned when
   the report settles. It authenticates report UTxOs (a UTxO at the report
   address without it is ignored).
-- **BROKEN token**: minted by `breaker` only against a valid collision proof
+- **ALIVE token**: one per breaker, minted when it is armed and burned only
+  against a valid collision proof
   and locked forever at the `breaker` address.
 - **Settings NFTs**: one per Settings instance (contracts-library
   `settings_typed`): `emergency` and `economic`.
@@ -139,12 +141,18 @@ duplicate a fraction: the basis of multi-agent **missions**.
 
 ### 5.c `breaker` (mint + spend): proof-of-break pause
 
-Parameter: `prefix_bytes` (how many leading bytes of `blake2b_256` must
-collide). Mint `+1 BROKEN` iff the redeemer carries `(a, b)` with `a ≠ b` and
-`take(blake2b_256(a), n) == take(blake2b_256(b), n)`, and the token is sent to
-the `breaker` address. The spend handler always fails, so the token can never
-move: its presence as a reference input is a permanent, verifiable fact.
-No guardian, no committee, no DDoS: without a valid proof nothing happens.
+`prefix_bytes` is how many leading bytes of `blake2b_256` must
+collide. **Why ALIVE and not BROKEN:** a validator can only see the reference
+inputs the transaction builder chose, so it can require a token to be present
+but can never prove one is absent; a `BROKEN` token would simply be left out.
+The breaker therefore works like a canary (parameters: `seed`, `prefix_bytes`).
+`Arm` mints one `ALIVE` (one-shot through `seed`) locked at the breaker.
+The ALIVE UTxO can be spent (and ALIVE must be burned) iff the redeemer
+carries `(a, b)` with `a ≠ b` and
+`take(blake2b_256(a), n) == take(blake2b_256(b), n)`. ALIVE can never leave the
+breaker any other way. Once burned, no transaction can show it, so every
+consumer that requires it stops, permanently. No guardian, no committee, no
+DDoS: without a valid proof nothing happens.
 
 Production would use the full digest (a real break). The demo uses a short
 prefix so a collision can be found live.
@@ -153,7 +161,7 @@ prefix so a collision can be found live.
 
 A rover on Mars takes commands from a UTxO. Datum `{ x, y, commander }`,
 redeemer `Move { dx, dy }`. Every move requires: not paused (emergency
-Settings, §4), no `BROKEN` token among reference inputs, and an external
+Settings, §4), the breaker's `ALIVE` token among reference inputs, and an external
 **canary** still alive: a reference input holding a token of
 `canary_policy`. On preprod this is cardanobikes' quantum canary, whose token
 is burned if anyone solves the discrete log behind it; from then on no
@@ -183,7 +191,8 @@ template's design; see `docs/DEVEX-FEEDBACK-ONCHAIN.md`).
    judged (notice period).
 5. A pause never lasts longer than `max_pause` per write, and every write is
    public.
-6. `BROKEN` exists only if someone produced a collision.
+6. `ALIVE` disappears only if someone produced a collision; protected
+   protocols require its presence, so they cannot be made to ignore it.
 
 ## 7. Threat model
 
@@ -196,6 +205,7 @@ template's design; see `docs/DEVEX-FEEDBACK-ONCHAIN.md`).
 | Committee never answers | `Claim` after `response_window` pays the lowest tier, and from then on the committee can no longer `Reject` (no last-second rejection to keep the deposit). |
 | Sponsor rug-pulls the bounty | `RequestClose` → notice period → `Close`; the notice includes an extra response window so closing can't race a pending `Claim`. |
 | Malicious guardians freeze the protocol | `max_pause` caps each window; writes are public; renewals are visible. |
+| A consumer "forgets" a BROKEN flag | Absence can't be enforced on-chain, so the breaker uses the inverse: consumers require the `ALIVE` token as a reference input, which only a collision proof can burn. Found in review; the first design used a BROKEN token and was bypassable. |
 | Fake report UTxO without a token | Ignored; settlement requires burning a report token. |
 | Wrong/missing datum strands funds | Commits are validated at mint time by `report_token`. |
 | Fee changed overnight | Economic Settings has a long `apply_delay`. |
