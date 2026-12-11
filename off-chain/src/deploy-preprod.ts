@@ -131,6 +131,23 @@ export type FirstLightDeploymentRecord = {
     giftCardUnpauseTxHash?: string;
     giftCardRedeemTxHash?: string;
   };
+  missionPool?: {
+    missionName: string;
+    briefPath: string;
+    briefHash: string;
+    seedUtxo: SeedUtxo;
+    policyId: string;
+    address: string;
+    shardCount: number;
+    lovelacePerShard: string;
+    deadlineMs: number;
+    merkleRoot: string;
+    openTxHash: string;
+    publishTxHash: string;
+    claim1TxHash: string;
+    claim2TxHash: string;
+    duplicateClaimRejected: boolean;
+  };
 };
 
 export function loadFirstLightDeployment(

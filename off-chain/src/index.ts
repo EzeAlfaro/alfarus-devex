@@ -10,4 +10,5 @@
 export * from "./contract.js";
 export * from "./first-light.js";
 export * from "./hunter.js";
+export * from "./mission.js";
 export * from "./settings.js";

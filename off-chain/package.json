@@ -32,6 +32,7 @@
     "start": "tsx src/cli.ts",
     "hunter": "tsx src/hunter-agent.ts",
     "deploy:preprod": "tsx src/deploy-preprod.ts",
+    "deploy:mission": "tsx src/deploy-mission-preprod.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },
