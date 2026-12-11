@@ -270,9 +270,11 @@ fn spend_program(
       expect Some(from) = program.closing_from
       and {
         authorized(program.sponsor, tx),
+        // One extra response window of grace, so a pending `Claim` can
+        // always land before the vault disappears.
         guards.at_or_after(
           tx,
-          from + program.reveal_window + program.response_window,
+          from + program.reveal_window + 2 * program.response_window,
         ),
         tokens_of(tx.mint, own_hash) == [Pair(nft, -1)],
       }
@@ -360,10 +362,13 @@ fn spend_report(
     }
 
     Reject -> {
-      expect Some(_) = report.reveal
+      expect Some(Reveal { revealed_at, .. }) = report.reveal
       let (program, change) = settle(tx, own_hash, rt, nft)
       and {
         authorized(program.committee, tx),
+        // A silent committee can't wait for the hunter's claim and then
+        // reject at the last moment: rejecting closes with the window.
+        guards.before(tx, revealed_at + program.response_window),
         // The deposit is slashed into the bounty.
         change >= deposit,
       }
@@ -1120,12 +1125,12 @@ fn close_tx(lo: Int, signer: ByteArray) -> Transaction {
 }
 
 test close_after_notice_ok() {
-  // closing_from 10 + 1000 + 1000 = 2010
+  // closing_from 10 + reveal 1000 + 2 * response 1000 = 3010
   run_spend(
     ProgramD(t_program(Some(10))),
     Close,
     t_ref(1),
-    close_tx(2010, sponsor_key),
+    close_tx(3010, sponsor_key),
   )
 }
 
@@ -1134,7 +1139,7 @@ test close_rug_pull_before_notice_fails() fail {
     ProgramD(t_program(Some(10))),
     Close,
     t_ref(1),
-    close_tx(1500, sponsor_key),
+    close_tx(2500, sponsor_key),
   )
 }
 
@@ -1143,6 +1148,25 @@ test close_by_stranger_fails() fail {
     ProgramD(t_program(Some(10))),
     Close,
     t_ref(1),
-    close_tx(2010, hunter_key),
+    close_tx(3010, hunter_key),
+  )
+}
+
+test late_reject_after_response_window_fails() fail {
+  // revealed_at 500 + response_window 1000 = 1500: too late to reject.
+  settles(
+    t_report(revealed()),
+    Reject,
+    settle_tx(t_report(revealed()), 0, 0, 305 * ada, committee_key, -1, 1500),
+  )
+}
+
+test close_racing_a_pending_claim_fails() fail {
+  // At 2010 a claim may just have become possible: the vault must stay.
+  run_spend(
+    ProgramD(t_program(Some(10))),
+    Close,
+    t_ref(1),
+    close_tx(2010, sponsor_key),
   )
 }

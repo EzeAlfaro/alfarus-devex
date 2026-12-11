@@ -92,7 +92,7 @@ Datum `ProgramDatum`:
 | `reveal_window` | `Int` | ms after the commit to reveal. |
 | `response_window` | `Int` | ms after the reveal for the committee to judge. |
 | `tiers` | `List<Int>` | Payout per severity, ascending (lovelace). |
-| `closing_from` | `Option<Int>` | Set by `RequestClose`; `Close` is allowed only after `closing_from + reveal_window + response_window`. |
+| `closing_from` | `Option<Int>` | Set by `RequestClose`; `Close` is allowed only after `closing_from + reveal_window + 2 × response_window` (one extra window of grace so a pending `Claim` always lands first). |
 
 Redeemers: `TopUp`, `Settle`, `RequestClose`, `Close`.
 
@@ -103,7 +103,7 @@ Redeemers: `TopUp`, `Settle`, `RequestClose`, `Close`.
   NFT and datum.
 - `RequestClose`: signed by `sponsor`; only `closing_from` changes (set to the
   validity lower bound).
-- `Close`: signed by `sponsor`, after the notice period; burns the NFT.
+- `Close`: signed by `sponsor`, after the notice period (`closing_from + reveal_window + 2 × response_window`); burns the NFT.
 
 ### 5.b `report_token` (mint) and `report` (spend)
 
@@ -130,7 +130,7 @@ Spend redeemers:
 |----------|-----|------|--------|
 | `Reveal { report_digest, salt }` | hunter signs | before `committed_at + reveal_window` | `blake2b_256(report_digest ‖ salt) == commitment`; continuing output identical except `reveal = Some(..)` with `revealed_at` = lower bound. |
 | `Accept { severity, share_bps }` | committee | revealed | Hunter receives `tiers[severity] × share_bps / 10000` plus the deposit; treasury receives `payout × fee_bps / 10000` (economic Settings); the program output keeps NFT and datum and loses at most `payout + fee`; the report token is burned. |
-| `Reject` | committee | revealed | Deposit goes to the program output (slashed into the bounty); token burned. |
+| `Reject` | committee | revealed, before `revealed_at + response_window` | Deposit goes to the program output (slashed into the bounty); token burned. |
 | `Expire` | anyone | not revealed after the deadline | Same as `Reject`. |
 | `Claim` | hunter signs | revealed, committee silent past `revealed_at + response_window` | As `Accept` with `severity = 0`, `share_bps = 10000`. |
 
@@ -176,8 +176,8 @@ Settings, §4) and no `BROKEN` token among reference inputs. Version 1 has a
 | **Spam/DDoS of commits** to drown the committee or force pauses | A commit never pauses anything; pausing needs the guardian quorum. Each commit costs `min_deposit` plus fees and is slashed if not revealed or rejected. |
 | Front-running a finding | Only a salted hash is public until reveal. |
 | Copying a revealed report into a new commit | The original commit's slot is earlier; the committee pays priority (and `share_bps` handles honest duplicates). |
-| Committee never answers | `Claim` after `response_window` pays the lowest tier. |
-| Sponsor rug-pulls the bounty | `RequestClose` → notice period → `Close`. |
+| Committee never answers | `Claim` after `response_window` pays the lowest tier, and from then on the committee can no longer `Reject` (no last-second rejection to keep the deposit). |
+| Sponsor rug-pulls the bounty | `RequestClose` → notice period → `Close`; the notice includes an extra response window so closing can't race a pending `Claim`. |
 | Malicious guardians freeze the protocol | `max_pause` caps each window; writes are public; renewals are visible. |
 | Fake report UTxO without a token | Ignored; settlement requires burning a report token. |
 | Wrong/missing datum strands funds | Commits are validated at mint time by `report_token`. |
