@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+import { GiftCardContract } from "./contract.js";
 import {
   DEFAULT_BREAKER_PREFIX_BYTES,
   DEFAULT_ROVER_VERSION,
@@ -34,18 +35,21 @@ import {
   EmergencyProtocolSettings,
   launchEconomicSettings,
   launchEmergencySettings,
+  launchSettings,
+  ProtocolSettings,
   ROVER_MAX_PAUSE_MS,
   type SettingsDeployment,
   settingsRefFor,
 } from "./settings.js";
 
-// Follows the exact 6-step deploy order from `spec/first-light-abi.md`:
+// Follows the exact 7-step deploy order from `spec/first-light-abi.md`:
 //   1. Economic Settings (apply_delay >= 24 h, treasury = Eze's address, auth = Eze's key)
 //   2. first_light(econ_policy, econ_name) with Eze's staking credential
 //   3. breaker(2)
 //   4. Emergency Settings (apply_delay = 0, unpaused {0, 0})
 //   5. rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000) + lock rover UTxO
 //   6. Create initial First Light program for the rover with a bounty
+//   7. Gift card (template, unmodified): Settings (apply_delay = 0, auth = guardians), mint gift card, create First Light program
 
 export const PREPROD_DEPLOYMENT_FILE = resolve(process.cwd(), "deployment-preprod.json");
 
@@ -93,6 +97,15 @@ export type FirstLightDeploymentRecord = {
     bountyLovelace: string;
     createTxHash: string;
   };
+  giftCard?: {
+    settingsDeployment: SettingsDeployment;
+    settingsPolicyId: string;
+    settingsAddress: string;
+    settingsTxHash: string;
+    giftCardCreateTxHash: string;
+    programId: string;
+    programCreateTxHash: string;
+  };
   demoTxs?: {
     commitTxHash: string;
     revealTxHash: string;
@@ -100,6 +113,10 @@ export type FirstLightDeploymentRecord = {
     pauseApplyTxHash: string;
     acceptTxHash: string;
     brokenTxHash: string;
+    giftCardCommitTxHash?: string;
+    giftCardPauseTxHash?: string;
+    giftCardUnpauseTxHash?: string;
+    giftCardRedeemTxHash?: string;
   };
 };
 
@@ -183,6 +200,14 @@ function runDryRun(): void {
   // 6. Program ID preview
   const sampleProgramId = computeProgramId(zeroSeed);
 
+  // 7. Gift card Settings (applyDelay = 0, auth = guardians)
+  const gcDeployment: SettingsDeployment = {
+    seedUtxo: { txHash: "00".repeat(32), outputIndex: 2 },
+    authKeyHash: zeroAuth,
+    applyDelay: 0,
+  };
+  const gcRef = settingsRefFor(gcDeployment, 0);
+
   console.log("=== First Light — Preprod Deploy Plan (Dry Run, ABI Order) ===");
   console.log("1. Economic Settings (apply_delay = 86,400,000 ms / 24 h):");
   console.log(`   policyId: ${econRef.policyId}`);
@@ -202,11 +227,16 @@ function runDryRun(): void {
   console.log(
     `5. rover(version=1, emergency, breaker, canary=${PREPROD_QUANTUM_CANARY_POLICY}, max_pause=3_600_000):`,
   );
-  console.log(`   canary UTxO: ${PREPROD_QUANTUM_CANARY_UTXO.txHash}#${PREPROD_QUANTUM_CANARY_UTXO.outputIndex}`);
+  console.log(
+    `   canary UTxO: ${PREPROD_QUANTUM_CANARY_UTXO.txHash}#${PREPROD_QUANTUM_CANARY_UTXO.outputIndex}`,
+  );
   console.log(`   hash:        ${rv.scriptHash}`);
   console.log(`   address:     ${rv.address}`);
-  console.log("6. Initial Program NFT:");
+  console.log("6. Initial Program NFT (Rover):");
   console.log(`   sample programId: ${sampleProgramId}`);
+  console.log("7. Unmodified Template Gift Card protected by First Light (apply_delay = 0):");
+  console.log(`   giftCard Settings policyId: ${gcRef.policyId}`);
+  console.log(`   giftCard Settings address:  ${gcRef.address}`);
   console.log(
     "\nDry-run complete. Re-run without --dry-run (with MNEMONIC in local .env.local + provider key) to deploy on Preprod.",
   );
@@ -235,7 +265,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   const canaryPolicyId = flags["canary-policy"] ?? PREPROD_QUANTUM_CANARY_POLICY;
 
   console.log(
-    `[1/6] Launching Economic Settings (applyDelay=${ECONOMIC_APPLY_DELAY_MS}ms, feeBps=${feeBps}, treasury=Eze)...`,
+    `[1/7] Launching Economic Settings (applyDelay=${ECONOMIC_APPLY_DELAY_MS}ms, feeBps=${feeBps}, treasury=Eze)...`,
   );
   const econLaunch = await launchEconomicSettings({
     provider,
@@ -252,7 +282,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   const econRef = settingsRefFor(econLaunch.deployment, env.networkId);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(econTxHash)}`);
 
-  console.log("[2/6] Deriving first_light(econ_policy, econ_name) with Eze staking credential...");
+  console.log("[2/7] Deriving first_light(econ_policy, econ_name) with Eze staking credential...");
   const fl = deriveFirstLightScripts(econRef, network, undefined, {
     stakeCredentialHash: stake.hash ?? undefined,
     isStakeScript: stake.isScript,
@@ -260,12 +290,12 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   console.log(`   policyId: ${fl.policyId}`);
   console.log(`   address:  ${cardanoscanPreprodAddressUrl(fl.address)}`);
 
-  console.log("[3/6] Deriving breaker(2)...");
+  console.log("[3/7] Deriving breaker(2)...");
   const br = deriveBreakerScripts(DEFAULT_BREAKER_PREFIX_BYTES, network);
   console.log(`   policyId: ${br.policyId}`);
   console.log(`   address:  ${cardanoscanPreprodAddressUrl(br.address)}`);
 
-  console.log("[4/6] Launching Emergency Settings (applyDelay=0ms, unpaused)...");
+  console.log("[4/7] Launching Emergency Settings (applyDelay=0ms, unpaused)...");
   const emLaunch = await launchEmergencySettings({
     provider,
     wallet,
@@ -294,7 +324,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     roverMaxPauseMs: ROVER_MAX_PAUSE_MS,
   });
 
-  console.log("[5/6] Locking Rover v1 UTxO...");
+  console.log("[5/7] Locking Rover v1 UTxO...");
   const roverLock = await contract.lockRover({ x: 0, y: 0 });
   await roverLock.built.sign();
   await roverLock.built.submit();
@@ -302,7 +332,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   await waitForTx(provider, roverTxHash, ezeAddress);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(roverTxHash)}`);
 
-  console.log(`[6/6] Creating First Light Program for Rover (${bountyLovelace} lovelace)...`);
+  console.log(`[6/7] Creating First Light Program for Rover (${bountyLovelace} lovelace)...`);
   const prog = await contract.createProgram({
     bountyLovelace,
     tiersLovelace: [10_000_000n, 5_000_000n, 2_000_000n],
@@ -313,9 +343,54 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   await waitForTx(provider, progTxHash, ezeAddress);
   console.log(`   tx: ${cardanoscanPreprodTxUrl(progTxHash)}`);
 
+  console.log(
+    "[7/7] Protecting unmodified template GiftCard: launching Settings (applyDelay=0), minting GiftCard, creating First Light program...",
+  );
+  const gcSettingsLaunch = await launchSettings({
+    provider,
+    wallet,
+    network,
+    applyDelay: 0,
+    paused: false,
+  });
+  await gcSettingsLaunch.built.sign();
+  await gcSettingsLaunch.built.submit();
+  const gcSettingsTxHash = gcSettingsLaunch.built.txHash;
+  await waitForTx(provider, gcSettingsTxHash, ezeAddress);
+
+  const gcSettings = new ProtocolSettings({
+    provider,
+    wallet,
+    network,
+    deployment: gcSettingsLaunch.deployment,
+  });
+  const gcContract = new GiftCardContract({
+    provider,
+    network,
+    wallet,
+    settings: gcSettings.ref,
+  });
+  const gcMint = await gcContract.createGiftCard("FirstLightProtected", {
+    lovelace: 5_000_000n,
+  });
+  await gcMint.sign();
+  await gcMint.submit();
+  const gcCreateTxHash = gcMint.txHash;
+  await waitForTx(provider, gcCreateTxHash, ezeAddress);
+
+  const gcProgram = await contract.createProgram({
+    bountyLovelace: 10_000_000n,
+    tiersLovelace: [5_000_000n, 2_000_000n],
+  });
+  await gcProgram.built.sign();
+  await gcProgram.built.submit();
+  const gcProgramTxHash = gcProgram.built.txHash;
+  await waitForTx(provider, gcProgramTxHash, ezeAddress);
+  console.log(`   giftCard tx: ${cardanoscanPreprodTxUrl(gcCreateTxHash)}`);
+
   let demoTxs: FirstLightDeploymentRecord["demoTxs"];
   if (flags.demo === "true") {
-    console.log("\nRunning live demo sequence (commit -> reveal -> pause -> accept -> BROKEN)...");
+    console.log("\nRunning live demo sequence (Rover + GiftCard protection)...");
     const programUtxo = await contract.findProgramUtxo(prog.programId);
     if (!programUtxo) throw new Error("Deployed program UTxO not found");
 
@@ -414,6 +489,58 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     await waitForTx(provider, brokenTxHash, ezeAddress);
     console.log(`   BROKEN tx: ${cardanoscanPreprodTxUrl(brokenTxHash)}`);
 
+    // Step 7 demo: commit against GiftCard -> pause -> redeem fails -> unpause -> redeem succeeds
+    const gcProgUtxo = await contract.findProgramUtxo(gcProgram.programId);
+    if (!gcProgUtxo) throw new Error("GiftCard First Light program UTxO not found");
+    const gcCommitHash = computeCommitmentHash("GiftCard bug finding", "77".repeat(32));
+    const gcCommit = await contract.commitReport({
+      programUtxo: gcProgUtxo,
+      programId: gcProgram.programId,
+      commitmentHash: gcCommitHash,
+    });
+    await gcCommit.built.sign();
+    await gcCommit.built.submit();
+    const giftCardCommitTxHash = gcCommit.built.txHash;
+    await waitForTx(provider, giftCardCommitTxHash, ezeAddress);
+
+    const gcPropPause = await gcSettings.proposePaused(true);
+    await gcPropPause.built.sign();
+    await gcPropPause.built.submit();
+    await waitForTx(provider, gcPropPause.built.txHash, ezeAddress);
+    await waitUntil(provider, gcPropPause.applyAfter);
+    const gcApplyPause = await gcSettings.apply();
+    await gcApplyPause.sign();
+    await gcApplyPause.submit();
+    const giftCardPauseTxHash = gcApplyPause.txHash;
+    await waitForTx(provider, giftCardPauseTxHash, ezeAddress);
+
+    const gcUtxo = await gcContract.getGiftCardUtxo(gcCreateTxHash);
+    if (!gcUtxo) throw new Error("GiftCard UTxO not found");
+    try {
+      await gcContract.redeemGiftCard(gcUtxo);
+      throw new Error("Expected giftCard redeem to fail while paused");
+    } catch {
+      console.log("   giftCard redeem rejected while paused (verified)");
+    }
+
+    const gcPropUnpause = await gcSettings.proposePaused(false);
+    await gcPropUnpause.built.sign();
+    await gcPropUnpause.built.submit();
+    await waitForTx(provider, gcPropUnpause.built.txHash, ezeAddress);
+    await waitUntil(provider, gcPropUnpause.applyAfter);
+    const gcApplyUnpause = await gcSettings.apply();
+    await gcApplyUnpause.sign();
+    await gcApplyUnpause.submit();
+    const giftCardUnpauseTxHash = gcApplyUnpause.txHash;
+    await waitForTx(provider, giftCardUnpauseTxHash, ezeAddress);
+
+    const gcRedeem = await gcContract.redeemGiftCard(gcUtxo);
+    await gcRedeem.sign();
+    await gcRedeem.submit();
+    const giftCardRedeemTxHash = gcRedeem.txHash;
+    await waitForTx(provider, giftCardRedeemTxHash, ezeAddress);
+    console.log(`   giftCard redeem tx: ${cardanoscanPreprodTxUrl(giftCardRedeemTxHash)}`);
+
     demoTxs = {
       commitTxHash,
       revealTxHash,
@@ -421,6 +548,10 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       pauseApplyTxHash,
       acceptTxHash,
       brokenTxHash,
+      giftCardCommitTxHash,
+      giftCardPauseTxHash,
+      giftCardUnpauseTxHash,
+      giftCardRedeemTxHash,
     };
   }
 
@@ -467,6 +598,15 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       nftUnit: prog.nftUnit,
       bountyLovelace: bountyLovelace.toString(),
       createTxHash: progTxHash,
+    },
+    giftCard: {
+      settingsDeployment: gcSettingsLaunch.deployment,
+      settingsPolicyId: gcSettings.ref.policyId,
+      settingsAddress: gcSettings.ref.address,
+      settingsTxHash: gcSettingsTxHash,
+      giftCardCreateTxHash: gcCreateTxHash,
+      programId: gcProgram.programId,
+      programCreateTxHash: gcProgramTxHash,
     },
     ...(demoTxs ? { demoTxs } : {}),
   };

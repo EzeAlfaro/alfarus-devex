@@ -2,6 +2,8 @@
 
 This document records concrete developer-experience friction encountered while building **First Light** (`alfarus-devex`) on Windows 11 with `cardano-init` (Aiken + MeshJS + Yaci DevKit + `contracts-library` v0.2.0).
 
+> **On-chain feedback (Aiken & `contracts-library`):** See [`docs/DEVEX-FEEDBACK-ONCHAIN.md`](docs/DEVEX-FEEDBACK-ONCHAIN.md) for 10 additional findings from the validator side (single `apply_delay` per Settings instance, non-expiring `pause_protocol`, proxy domain blocking, and silent unused `let` bindings in Aiken).
+
 ---
 
 ## Summary Table
@@ -12,7 +14,7 @@ This document records concrete developer-experience friction encountered while b
 | 2 | Chain Provider Lock-in | High | `off-chain` template hardwires `DEMETER_API_KEY` and ignores official Blockfrost project IDs & keyless Koios | Added Blockfrost (`BLOCKFROST_API_KEY`) + Koios (`KOIOS_API_KEY` / `CHAIN_PROVIDER=koios`) |
 | 3 | Missing Frontend Scaffold | Medium | `cardano-init` scaffolds `on-chain/`, `off-chain/`, and `devnet/`, with no `frontend/` role or browser dashboard | Added Vite + React + TS `frontend/` with `just frontend` |
 | 4 | Windows Toolchain & `Justfile` Ergonomics | High | Missing `aiken`/`just`/`yaci-devkit` binaries and POSIX-only shell syntax inside generated `Justfile`s | Documented workarounds + kept npm scripts directly runnable |
-| 5 | Blueprint Coupling & Docs | Low | `off-chain` `Justfile` comments & `node.ts` still reference Demeter-only and gift-card templates | Improved graceful degradation when `blueprint/plutus.json` is absent |
+| 5 | Blueprint Coupling & `@contracts-library/meshjs` `minUtxoLovelace` | Medium | `launchParts` defaults `minUtxoLovelace` to `1_500_000n` (fails for `EconomicSettings` holding a Bech32 `Address`: needs `1_508_500` lovelace) | Passed `minUtxoLovelace: 2_500_000n` in `launchEconomicSettings` & `launchEmergencySettings` |
 
 ---
 

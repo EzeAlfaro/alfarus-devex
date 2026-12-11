@@ -12,7 +12,7 @@ import {
 } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { hasBundledBlueprint } from "./contract.js";
+import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
 import {
   decodeRoverState,
   FirstLightContract,
@@ -34,6 +34,8 @@ import {
   isPauseWindowActive,
   launchEconomicSettings,
   launchEmergencySettings,
+  launchSettings,
+  ProtocolSettings,
   ROVER_MAX_PAUSE_MS,
 } from "./settings.js";
 
@@ -451,5 +453,87 @@ async function createFundedWallet(
         dy: 0,
       }),
     ).rejects.toThrow();
+
+    // -------------------------------------------------------------------------
+    // (5) Unmodified template Gift Card protected by First Light (ABI Step 7):
+    //     Settings (applyDelay=0, guardians=admin), mint gift card, create
+    //     First Light program, hunter commits finding -> guardians pause ->
+    //     redeem FAILS -> unpause -> redeem SUCCEEDS.
+    // -------------------------------------------------------------------------
+    const gcSettingsLaunch = await launchSettings({
+      provider,
+      wallet: admin.wallet,
+      network,
+      applyDelay: 0,
+      paused: false,
+    });
+    const gcSettingsTx = await signAndSubmit(gcSettingsLaunch.built);
+    await waitForTx(provider, gcSettingsTx, admin.address);
+
+    const gcSettings = new ProtocolSettings({
+      provider,
+      wallet: admin.wallet,
+      network,
+      deployment: gcSettingsLaunch.deployment,
+    });
+    const giftCard = new GiftCardContract({
+      provider,
+      network,
+      wallet: admin.wallet,
+      settings: gcSettings.ref,
+    });
+
+    const gcCreate = await giftCard.createGiftCard("ProtectedGift", {
+      lovelace: 5_000_000n,
+    });
+    const gcCreateTx = await signAndSubmit(gcCreate);
+    await waitForTx(provider, gcCreateTx, admin.address);
+    const giftUtxo = await giftCard.getGiftCardUtxo(gcCreateTx);
+    expect(giftUtxo).toBeDefined();
+
+    const gcProg = await adminContract.createProgram({
+      bountyLovelace: 15_000_000n,
+      sponsorVkh: admin.vkh,
+      committeeVkh: admin.vkh,
+      minDepositLovelace: 2_000_000n,
+      revealWindowMs: 300_000,
+      responseWindowMs: 300_000,
+      tiersLovelace: [8_000_000n, 4_000_000n],
+    });
+    const gcProgTx = await signAndSubmit(gcProg.built);
+    await waitForTx(provider, gcProgTx, admin.address);
+    const gcProgUtxo = await adminContract.findProgramUtxo(gcProg.programId);
+    expect(gcProgUtxo).toBeDefined();
+
+    const gcCommitHash = computeCommitmentHash(
+      "GiftCard finding: unauthorized drain vector reported",
+      "77".repeat(32),
+    );
+    const gcCommit = await hunterContract.commitReport({
+      programUtxo: gcProgUtxo!,
+      programId: gcProg.programId,
+      commitmentHash: gcCommitHash,
+      severityClaim: 0,
+      depositLovelace: 2_000_000n,
+    });
+    const gcCommitTx = await signAndSubmit(gcCommit.built);
+    await waitForTx(provider, gcCommitTx, hunter.address);
+
+    const setGiftCardPaused = async (paused: boolean) => {
+      const prop = await gcSettings.proposePaused(paused, undefined, 15_000);
+      await waitForTx(provider, await signAndSubmit(prop.built), admin.address);
+      await waitUntil(provider, prop.applyAfter);
+      await waitForTx(provider, await signAndSubmit(await gcSettings.apply()), admin.address);
+      expect((await gcSettings.read()).paused).toBe(paused);
+    };
+
+    await setGiftCardPaused(true);
+    await expect(giftCard.redeemGiftCard(giftUtxo!)).rejects.toThrow();
+
+    await setGiftCardPaused(false);
+    const gcRedeem = await giftCard.redeemGiftCard(giftUtxo!);
+    const gcRedeemTx = await signAndSubmit(gcRedeem);
+    await waitForTx(provider, gcRedeemTx, admin.address);
+    expect(gcRedeemTx).toMatch(/^[0-9a-f]{64}$/);
   }, 600_000);
 });

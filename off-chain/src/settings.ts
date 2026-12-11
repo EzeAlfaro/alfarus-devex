@@ -589,6 +589,7 @@ export async function launchSettings(
       nextApply: null,
     },
     applyAuth: { kind: "key", hash: authKeyHash },
+    minUtxoLovelace: 2_000_000n,
     networkId: networkConfig(input.network).networkId === 1 ? 1 : 0,
   });
   const built = await builder.build(parts, { payer: input.wallet });
@@ -626,13 +627,14 @@ export class ProtocolSettings {
   async proposePaused(
     paused: boolean,
     now?: number,
+    ttlMs = PROPOSE_TTL_MS,
   ): Promise<{ built: BuiltTx; applyAfter: number }> {
     const validFrom = now ?? (await chainTime(this.input.provider));
     const { utxo, datum } = await this.fetch();
     const timing = {
       validFrom,
       applyDelay: this.deployment.applyDelay,
-      ttlMs: PROPOSE_TTL_MS,
+      ttlMs,
     };
     const parts = proposeParts({
       ...timing,

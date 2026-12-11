@@ -22,7 +22,7 @@
       .slide {
         width: 13.33in;
         height: 7.5in;
-        padding: 0.58in 0.74in;
+        padding: 0.56in 0.74in;
         page-break-after: always;
         position: relative;
         display: flex;
@@ -57,7 +57,7 @@
       }
       h2 {
         font-family: Georgia, "Times New Roman", serif;
-        font-size: 38px;
+        font-size: 37px;
         margin: 10px 0 12px;
         color: #f8fafc;
       }
@@ -78,6 +78,12 @@
       .mono {
         font-family: "Cascadia Code", Consolas, monospace;
       }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-top: 10px;
+      }
       .grid-3 {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -94,18 +100,24 @@
         background: #0c1220;
         border: 1px solid rgba(148, 163, 184, 0.2);
         border-radius: 14px;
-        padding: 18px 22px;
+        padding: 18px 20px;
       }
       .card h3 {
         margin: 0 0 8px;
-        font-size: 18px;
+        font-size: 17.5px;
         color: #fbbf24;
       }
       .card p,
       .card li {
-        font-size: 14.5px;
+        font-size: 14px;
         line-height: 1.5;
         color: #cbd5e1;
+      }
+      .kpi-num {
+        font-size: 32px;
+        font-weight: 800;
+        color: #fbbf24;
+        margin: 4px 0 6px;
       }
       .hub {
         display: grid;
@@ -117,7 +129,7 @@
         background: radial-gradient(circle, rgba(245, 158, 11, 0.25), rgba(12, 18, 32, 0.98));
         border: 2px solid #f59e0b;
         border-radius: 18px;
-        padding: 24px 20px;
+        padding: 22px 18px;
         text-align: center;
       }
       .pill {
@@ -167,7 +179,7 @@
 
       <div class="footer">
         <span>github.com/EzeAlfaro/alfarus-devex</span>
-        <span>Slide 1 / 5 · Apertura</span>
+        <span>Slide 1 / 6 · Apertura</span>
       </div>
     </section>
 
@@ -176,9 +188,10 @@
       <div>
         <span class="tag">La alarma del ecosistema</span>
         <h2>Cada uno de los 187 proyectos tiene un interruptor de emergencia. Ninguno tiene una alarma.</h2>
-        <p style="margin: 0; font-size: 15.5px; color: #94a3b8">
+        <p style="margin: 0; font-size: 15px; color: #94a3b8">
           Todos usan la pausa de <span class="mono" style="color: #e2e8f0">Settings</span>.
-          <strong style="color: #fbbf24">First Light es la alarma</strong> que dispara esa pausa con evidencia verificable.
+          <strong style="color: #fbbf24">First Light es la alarma</strong> — demostrado en vivo
+          protegiendo el <span class="mono">giftcard</span> del template sin modificar su contrato.
         </p>
       </div>
 
@@ -200,7 +213,7 @@
             First Light
           </div>
           <div style="font-size: 13px; color: #cbd5e1">
-            Dispara señales y valida pruebas antes de liquidar bounties o frenar protocolos.
+            Protege protocolos propios y ajenos (incluido el <span class="mono">giftcard</span> intacto del template).
           </div>
         </div>
 
@@ -222,7 +235,7 @@
 
       <div class="footer">
         <span>First Light · La alarma del ecosistema Cardano</span>
-        <span>Slide 2 / 5</span>
+        <span>Slide 2 / 6</span>
       </div>
     </section>
 
@@ -237,9 +250,9 @@
         <div class="card">
           <h3>Doble <span class="mono">ContractsLibrary::Settings</span></h3>
           <ul style="padding-left: 18px">
-            <li><strong>Settings Económica (Vault · delay ≥ 24 h):</strong> controla <span class="mono">fee_bps</span> y dirección del tesoro en <span class="mono">Accept</span> y <span class="mono">Claim</span>.</li>
+            <li><strong>Settings Económica (Vault · delay ≥ 24 h):</strong> controla <span class="mono">fee_bps</span> y tesoro en <span class="mono">Accept</span> y <span class="mono">Claim</span>.</li>
             <li><strong>Settings de Emergencia (Rover · delay 0):</strong> ventana <span class="mono">{paused_at, pause_until}</span> que vence sola (máximo 1 h).</li>
-            <li><strong>Rover v1 + Canario + Breaker(2):</strong> demuestra la pausa automática ante bug, ventana activa, colisión o muerte del canario.</li>
+            <li><strong>Protección a terceros:</strong> el <span class="mono">giftcard</span> del template conserva su código intacto bajo guardianes de First Light.</li>
           </ul>
         </div>
         <div class="card" style="border-color: rgba(16, 185, 129, 0.45)">
@@ -252,12 +265,55 @@
       </div>
 
       <div class="footer">
-        <span>Validado con tests Aiken + E2E real en Yaci DevKit</span>
-        <span>Slide 3 / 5</span>
+        <span>Validado con tests Aiken + E2E real en Yaci DevKit (0 skips)</span>
+        <span>Slide 3 / 6</span>
       </div>
     </section>
 
-    <!-- Slide 4: Stack & DevEx -->
+    <!-- Slide 4: Cardano 2030 KPIs -->
+    <section class="slide">
+      <div>
+        <span class="tag">Impacto Estratégico · Cardano 2030</span>
+        <h2>Cómo First Light Impulsa los KPIs de Cardano 2030</h2>
+      </div>
+
+      <div class="grid-4">
+        <div class="card">
+          <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase">Transacciones / año</div>
+          <div class="kpi-num">324 M</div>
+          <p>Cada hallazgo genera 4–5 txs (commit, reveal, pausa, pago); Misiones con miles de agentes multiplican ese volumen.</p>
+        </div>
+        <div class="card">
+          <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase">TVL Objetivo</div>
+          <div class="kpi-num">USD 3.000 M</div>
+          <p>Vaults de bounties son capital bloqueado en cadena y puesto en staking con la credencial del sponsor.</p>
+        </div>
+        <div class="card">
+          <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase">Wallets activas / mes</div>
+          <div class="kpi-num">1 M</div>
+          <p>Cada cazador de bugs —humano o agente autónomo— opera desde su propia wallet activa on-chain.</p>
+        </div>
+        <div class="card">
+          <div style="font-size: 12px; color: #94a3b8; text-transform: uppercase">Ingresos protocolo / año</div>
+          <div class="kpi-num">16 M ADA</div>
+          <p>Cada commit, reveal, pausa y liquidación paga fees nativos de red de Cardano.</p>
+        </div>
+      </div>
+
+      <div class="quote-box" style="border-left-color: #10b981; margin-top: 8px">
+        <p style="margin: 0; font-size: 18px; color: #f8fafc">
+          <strong>La seguridad protege el TVL de todos los demás:</strong> un solo hackeo grande espanta
+          el capital que Cardano necesita para alcanzar sus metas 2030.
+        </p>
+      </div>
+
+      <div class="footer">
+        <span>Cardano 2030: Uso · Adopción · Sostenibilidad</span>
+        <span>Slide 4 / 6</span>
+      </div>
+    </section>
+
+    <!-- Slide 5: Stack & DevEx -->
     <section class="slide">
       <div>
         <span class="tag">Stack Preprod &amp; Mejoras DevEx</span>
@@ -266,36 +322,36 @@
 
       <div class="grid-3">
         <div class="card">
-          <h3>On-Chain (Aiken)</h3>
+          <h3>On-Chain + Autoauditoría</h3>
           <p>
             <span class="mono">first_light</span> (tokens <span class="mono">P‖id</span> / <span class="mono">R‖id</span>),
-            <span class="mono">breaker(2)</span> y <span class="mono">rover(1)</span> con 6 parámetros incluido
-            el canario cuántico real de Preprod.
+            <span class="mono">breaker(2)</span>, <span class="mono">rover(1)</span> con canario cuántico y
+            <span class="mono">giftcard</span> protegido sin modificarlo.
           </p>
         </div>
         <div class="card">
           <h3>Off-Chain + Hunter Agent</h3>
           <p>
             Soporte Blockfrost + Koios sin key en Preprod, CLI <span class="mono">hunter</span> (commit,
-            reveal, accept, claim, break) y test E2E completo en Yaci DevKit.
+            reveal, accept, claim, break) y test E2E de 5 escenarios en Yaci DevKit.
           </p>
         </div>
         <div class="card">
-          <h3>Dashboard + <span class="mono">DEVEX-FEEDBACK.md</span></h3>
+          <h3>DevEx Feedback (On + Off-chain)</h3>
           <p>
-            Observatorio web con cuenta regresiva auto-expirable, canario en vivo, colisión Breaker(2)
-            y mejoras concretas sobre <span class="mono">cardano-init</span>.
+            Documentamos 10 fricciones on-chain (<span class="mono">DEVEX-FEEDBACK-ONCHAIN.md</span>) y
+            5 off-chain/Windows (<span class="mono">DEVEX-FEEDBACK.md</span>).
           </p>
         </div>
       </div>
 
       <div class="footer">
         <span>github.com/EzeAlfaro/alfarus-devex</span>
-        <span>Slide 4 / 5</span>
+        <span>Slide 5 / 6</span>
       </div>
     </section>
 
-    <!-- Slide 5: Misiones & Futuro -->
+    <!-- Slide 6: Misiones & Cierre -->
     <section class="slide">
       <div>
         <span class="tag">Visión · Hacia las Misiones de First Light</span>
@@ -329,7 +385,7 @@
 
       <div class="footer">
         <span>First Light · Team Alfarus</span>
-        <span>Slide 5 / 5</span>
+        <span>Slide 6 / 6</span>
       </div>
     </section>
   </body>
