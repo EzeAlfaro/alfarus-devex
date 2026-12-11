@@ -103,6 +103,13 @@ fn only_ada_and(value: Assets, policy: PolicyId, name: AssetName) -> Bool {
   assets.without_lovelace(value) == assets.from_asset(policy, name, 1)
 }
 
+fn strictly_ascending(xs: List<Int>) -> Bool {
+  when xs is {
+    [a, b, ..rest] -> a < b && strictly_ascending([b, ..rest])
+    _ -> True
+  }
+}
+
 fn authorized(cred: Credential, tx: Transaction) -> Bool {
   is_authorized(cred, tx.extra_signatories, tx.withdrawals)
 }
@@ -150,6 +157,9 @@ validator first_light(econ_policy: PolicyId, econ_name: AssetName) {
           program.response_window > 0,
           program.tiers != [],
           list.all(program.tiers, fn(t) { t > 0 }),
+          // Tier 0 is what a hunter gets when the committee stays silent
+          // (`Claim`), so tiers must be strictly ascending.
+          strictly_ascending(program.tiers),
         }
       }
 
@@ -1168,5 +1178,18 @@ test close_racing_a_pending_claim_fails() fail {
     Close,
     t_ref(1),
     close_tx(2010, sponsor_key),
+  )
+}
+
+test create_program_with_descending_tiers_fails() fail {
+  // [100, 10] would pay the top tier to a hunter the committee ignores.
+  let tx = create_tx(1, True)
+  let bad = program_output(
+    ProgramDatum { ..t_program(None), tiers: [100 * ada, 10 * ada] },
+    300 * ada,
+  )
+  run_mint(
+    CreateProgram { seed: t_seed() },
+    Transaction { ..tx, outputs: [bad] },
   )
 }
