@@ -230,7 +230,11 @@ and all of them must be paid quickly and correctly.
 
 - **Open** (mint): the committee mints one token per shard (name = 2-byte
   shard index), once through `seed`, each locked at the script with datum
-  `MissionShard { brief, root = 0, shard, claimed = 0…0, committee, deadline }`.
+  `MissionShard { brief, currency, root = 0, shard, claimed = 0…0, committee,
+  deadline }`. `currency` is `Ada` or `Token { policy, name }` (for example a
+  dollar stablecoin); every amount is in it. On a token mission the shard
+  never gives away its own ADA and the claimer adds the beneficiary output's
+  minimum ADA.
   `brief` is the blake2b_256 of the public mission brief: anyone watching the
   chain sees the call and can check the brief they downloaded is the real one.
 - **Fund**: anyone adds ADA; datum unchanged.
@@ -254,12 +258,15 @@ be replaced once published.
 parallel. 256 shards × one claim per ~20 s block ≈ 10 000 payouts in about
 15 minutes. Each line should be above Cardano's minimum UTxO (~1 ADA).
 
+**Brief.** What a mission asks for, how a contribution is checked, and what
+it pays: [`mission-brief.md`](mission-brief.md).
+
 **Diffusion.** The chain doesn't push alerts. It gives a call that can't be
 censored or faked: the mission is public, its money is visible and locked,
 and its brief is fingerprinted. Off-chain relays (indexers, webhooks, agent
 networks) amplify it.
 
-**Status.** 22 tests; not yet deployed on preprod. Integration with First
+**Status.** 26 tests; not yet deployed on preprod. Integration with First
 Light reports (a mission's payout list built from accepted reports) is
 roadmap.
 

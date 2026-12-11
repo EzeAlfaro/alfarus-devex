@@ -23,16 +23,24 @@ use aiken/interval
 use aiken/math
 use aiken/primitive/bytearray
 use cardano/address.{Address, Credential, Script, VerificationKey}
-use cardano/assets.{Assets, PolicyId, lovelace_of}
+use cardano/assets.{AssetName, Assets, PolicyId, lovelace_of, quantity_of}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
 }
 use contracts_library/authorization.{is_authorized}
 use first_light/guards
 
+/// What a mission pays in: ADA, or any native token (a dollar stablecoin
+/// keeps a contributor's reward from swinging with the market).
+pub type Currency {
+  Ada
+  Token { policy: PolicyId, name: AssetName }
+}
+
 pub type MissionShard {
   /// blake2b_256 of the public mission brief (what to do, where the data is).
   brief: ByteArray,
+  currency: Currency,
   /// Merkle root of this shard's payout list; zero until the committee sets it.
   root: ByteArray,
   shard: Int,
@@ -43,7 +51,7 @@ pub type MissionShard {
   deadline: Int,
 }
 
-/// One line of the payout list.
+/// One line of the payout list; `amount` is in the mission's currency.
 pub type Leaf {
   index: Int,
   beneficiary: Address,
@@ -124,6 +132,23 @@ fn own_tokens(value: Assets, policy: PolicyId) -> Pairs<ByteArray, Int> {
   value |> assets.tokens(policy) |> dict.to_pairs()
 }
 
+pub fn amount_of(value: Assets, currency: Currency) -> Int {
+  when currency is {
+    Ada -> lovelace_of(value)
+    Token { policy, name } -> quantity_of(value, policy, name)
+  }
+}
+
+/// Everything in a value except ADA and the mission's currency.
+fn others(value: Assets, currency: Currency) -> Assets {
+  let rest = assets.without_lovelace(value)
+  when currency is {
+    Ada -> rest
+    Token { policy, name } ->
+      assets.add(rest, policy, name, -quantity_of(value, policy, name))
+  }
+}
+
 fn authorized(cred: Credential, tx: Transaction) -> Bool {
   is_authorized(cred, tx.extra_signatories, tx.withdrawals)
 }
@@ -147,20 +172,21 @@ fn continuing(
   )
   expect out.address == input.output.address
   expect
-    assets.without_lovelace(out.value) == assets.without_lovelace(
+    others(out.value, datum.currency) == others(
       input.output.value,
+      datum.currency,
     )
   expect shard_datum(out) == datum
   out
 }
 
-fn paid(tx: Transaction, to: Address) -> Int {
+fn paid(tx: Transaction, to: Address, currency: Currency) -> Int {
   list.foldl(
     tx.outputs,
     0,
     fn(o, acc) {
       if o.address == to {
-        acc + lovelace_of(o.value)
+        acc + amount_of(o.value, currency)
       } else {
         acc
       }
@@ -193,7 +219,7 @@ validator mission_pool(seed: OutputReference) {
             let d = shard_datum(out)
             and {
               out.address.payment_credential == Script(own_policy),
-              assets.without_lovelace(out.value) == assets.from_asset(
+              others(out.value, d.currency) == assets.from_asset(
                 own_policy,
                 name,
                 1,
@@ -230,11 +256,18 @@ validator mission_pool(seed: OutputReference) {
       tx.inputs,
       fn(i) { i.output.address.payment_credential == Script(policy) },
     )
-    let before_in = lovelace_of(input.output.value)
+    let before_in = amount_of(input.output.value, d.currency)
+    // The shard never gives away its own ADA (min-UTxO) on a token mission.
+    let keeps_ada = fn(out: Output) {
+      lovelace_of(out.value) >= lovelace_of(input.output.value) || d.currency == Ada
+    }
     when action is {
       Fund -> {
         let out = continuing(tx, input, policy, d)
-        lovelace_of(out.value) > before_in
+        and {
+          amount_of(out.value, d.currency) > before_in,
+          keeps_ada(out),
+        }
       }
       Publish { root } -> {
         let out = continuing(tx, input, policy, MissionShard { ..d, root })
@@ -243,7 +276,8 @@ validator mission_pool(seed: OutputReference) {
           root != no_root,
           authorized(d.committee, tx),
           guards.before(tx, d.deadline),
-          lovelace_of(out.value) >= before_in,
+          amount_of(out.value, d.currency) >= before_in,
+          keeps_ada(out),
         }
       }
       ClaimShare { leaf, proof } -> {
@@ -261,8 +295,9 @@ validator mission_pool(seed: OutputReference) {
           amount > 0,
           merkle_root(leaf, proof) == d.root,
           guards.before(tx, d.deadline),
-          paid(tx, beneficiary) >= amount,
-          lovelace_of(out.value) >= before_in - amount,
+          paid(tx, beneficiary, d.currency) >= amount,
+          amount_of(out.value, d.currency) >= before_in - amount,
+          keeps_ada(out),
         }
       }
       Sweep -> and {
@@ -329,6 +364,7 @@ fn leaf2() -> Leaf {
 fn shard(root: ByteArray, claimed: ByteArray) -> MissionShard {
   MissionShard {
     brief: #"a5",
+    currency: Ada,
     root,
     shard: 0,
     claimed,
@@ -713,5 +749,85 @@ test shard_token_sent_away_fails() fail {
     Open,
     pool,
     open_tx(True, committee_key, False),
+  )
+}
+
+// ---- Token missions (e.g. a dollar stablecoin) ----
+
+const usd: ByteArray =
+  #"0000000000000000000000000000000000000000000000000000dd01"
+
+fn usd_shard(claimed: ByteArray) -> MissionShard {
+  MissionShard { ..shard(root4(), claimed), currency: Token(usd, "USD") }
+}
+
+fn usd_out(d: MissionShard, ada: Int, dollars: Int) -> Output {
+  Output {
+    ..shard_out(d, ada),
+    value: assets.from_lovelace(ada)
+      |> assets.add(pool, shard_name(d.shard), 1)
+      |> assets.add(usd, "USD", dollars),
+  }
+}
+
+fn usd_pay(to: Address, dollars: Int) -> Output {
+  Output {
+    ..pay(to, 1_500_000),
+    value: assets.from_lovelace(1_500_000) |> assets.add(usd, "USD", dollars),
+  }
+}
+
+fn usd_tx(outputs: List<Output>) -> Transaction {
+  let d = usd_shard(#"00")
+  Transaction {
+    ..spend_tx(d, 2_000_000, outputs, relayer_key, 1000),
+    inputs: [
+      Input {
+        output_reference: OutputReference(#"01", 0),
+        output: usd_out(d, 2_000_000, 20_000_000),
+      },
+    ],
+  }
+}
+
+test agent_claims_in_stablecoin() {
+  let after = usd_shard(set_bit(#"00", 2))
+  run(
+    usd_shard(#"00"),
+    ClaimShare { leaf: leaf2(), proof: proof2() },
+    usd_tx(
+      [usd_out(after, 2_000_000, 15_000_000), usd_pay(agent(3), 5_000_000)],
+    ),
+  )
+}
+
+test stablecoin_claim_paid_in_ada_fails() fail {
+  let after = usd_shard(set_bit(#"00", 2))
+  run(
+    usd_shard(#"00"),
+    ClaimShare { leaf: leaf2(), proof: proof2() },
+    usd_tx([usd_out(after, 2_000_000, 15_000_000), pay(agent(3), 5_000_000)]),
+  )
+}
+
+test stablecoin_claim_taking_shard_ada_fails() fail {
+  let after = usd_shard(set_bit(#"00", 2))
+  run(
+    usd_shard(#"00"),
+    ClaimShare { leaf: leaf2(), proof: proof2() },
+    usd_tx(
+      [usd_out(after, 1_000_000, 15_000_000), usd_pay(agent(3), 5_000_000)],
+    ),
+  )
+}
+
+test stablecoin_claim_overpaying_fails() fail {
+  let after = usd_shard(set_bit(#"00", 2))
+  run(
+    usd_shard(#"00"),
+    ClaimShare { leaf: leaf2(), proof: proof2() },
+    usd_tx(
+      [usd_out(after, 2_000_000, 10_000_000), usd_pay(agent(3), 10_000_000)],
+    ),
   )
 }
