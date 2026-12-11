@@ -144,7 +144,7 @@ describe("First Light off-chain ABI & blueprint", () => {
       minDepositLovelace: 2_000_000n,
       revealWindowMs: 3_600_000,
       responseWindowMs: 3_600_000,
-      tiersLovelace: [10_000_000n, 5_000_000n],
+      tiersLovelace: [5_000_000n, 10_000_000n],
       closingFromMs: null,
     };
     const progCbor = serializeData(encodeProgramDatum(program), "Mesh");

@@ -254,11 +254,23 @@ async function createFundedWallet(
     expect(roverUtxo0).toBeDefined();
 
     // -------------------------------------------------------------------------
-    // (2) Create a First Light bounty program (50 ADA, tier0 = 20 ADA)
+    // (2) Create a First Light bounty program (50 ADA, ascending tiers [5, 10, 20] ADA)
+    //     First verify non-ascending tiers are rejected on-chain (commit 79e5b8a).
     // -------------------------------------------------------------------------
     const bountyLovelace = 50_000_000n;
     const minDepositLovelace = 2_000_000n;
-    const tier0 = 20_000_000n;
+
+    await expect(
+      adminContract.createProgram({
+        bountyLovelace,
+        sponsorVkh: admin.vkh,
+        committeeVkh: admin.vkh,
+        minDepositLovelace,
+        revealWindowMs: 300_000,
+        responseWindowMs: 300_000,
+        tiersLovelace: [20_000_000n, 10_000_000n],
+      }),
+    ).rejects.toThrow();
 
     const progRes = await adminContract.createProgram({
       bountyLovelace,
@@ -267,7 +279,7 @@ async function createFundedWallet(
       minDepositLovelace,
       revealWindowMs: 300_000,
       responseWindowMs: 300_000,
-      tiersLovelace: [tier0, 10_000_000n, 5_000_000n],
+      tiersLovelace: [5_000_000n, 10_000_000n, 20_000_000n],
     });
     const progTx = await signAndSubmit(progRes.built);
     await waitForTx(provider, progTx, admin.address);
@@ -286,7 +298,7 @@ async function createFundedWallet(
       programUtxo: programUtxo!,
       programId: progRes.programId,
       commitmentHash: commitment,
-      severityClaim: 0,
+      severityClaim: 2,
       depositLovelace: minDepositLovelace,
     });
     const commitTx = await signAndSubmit(commitRes.built);
@@ -323,7 +335,7 @@ async function createFundedWallet(
       hunterAddress: hunter.address,
       treasuryAddress: treasury.address,
       feeBps,
-      severity: 0,
+      severity: 2,
       shareBps: 10_000,
     });
     expect(acceptRes.payoutLovelace).toBe(20_000_000n);
@@ -498,7 +510,7 @@ async function createFundedWallet(
       minDepositLovelace: 2_000_000n,
       revealWindowMs: 300_000,
       responseWindowMs: 300_000,
-      tiersLovelace: [8_000_000n, 4_000_000n],
+      tiersLovelace: [4_000_000n, 8_000_000n],
     });
     const gcProgTx = await signAndSubmit(gcProg.built);
     await waitForTx(provider, gcProgTx, admin.address);

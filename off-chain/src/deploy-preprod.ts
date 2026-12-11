@@ -435,6 +435,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       programUtxo,
       programId: prog.programId,
       commitmentHash: commitment,
+      severityClaim: 2,
     });
     await commitRes.built.sign();
     await commitRes.built.submit();
@@ -476,8 +477,6 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
         pausedAt: nowChain - 5_000,
         pauseUntil: nowChain + 900_000,
       },
-      undefined,
-      60_000,
     );
     await prop.built.sign();
     await prop.built.submit();
@@ -504,7 +503,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       hunterAddress: ezeAddress,
       treasuryAddress: ezeAddress,
       feeBps,
-      severity: 0,
+      severity: 2,
       shareBps: 10_000,
     });
     await acceptRes.built.sign();
@@ -538,7 +537,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
     const giftCardCommitTxHash = gcCommit.built.txHash;
     await waitForTx(provider, giftCardCommitTxHash, ezeAddress);
 
-    const gcPropPause = await gcSettings.proposePaused(true, undefined, 60_000);
+    const gcPropPause = await gcSettings.proposePaused(true);
     await gcPropPause.built.sign();
     await gcPropPause.built.submit();
     await waitForTx(provider, gcPropPause.built.txHash, ezeAddress);
@@ -558,7 +557,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
       console.log("   giftCard redeem rejected while paused (verified)");
     }
 
-    const gcPropUnpause = await gcSettings.proposePaused(false, undefined, 60_000);
+    const gcPropUnpause = await gcSettings.proposePaused(false);
     await gcPropUnpause.built.sign();
     await gcPropUnpause.built.submit();
     await waitForTx(provider, gcPropUnpause.built.txHash, ezeAddress);
@@ -764,8 +763,6 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
         pausedAt: nowChain - 5_000,
         pauseUntil: nowChain + 900_000,
       },
-      undefined,
-      60_000,
     );
     await prop.built.sign();
     await prop.built.submit();
@@ -848,7 +845,7 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
     await waitForTx(provider, giftCardCommitTxHash, ezeAddress);
     console.log(`   giftCard commit tx: ${cardanoscanPreprodTxUrl(giftCardCommitTxHash)}`);
 
-    const gcPropPause = await gcSettings.proposePaused(true, undefined, 60_000);
+    const gcPropPause = await gcSettings.proposePaused(true);
     await gcPropPause.built.sign();
     await gcPropPause.built.submit();
     await waitForTx(provider, gcPropPause.built.txHash, ezeAddress);
@@ -869,7 +866,7 @@ async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<
       console.log("   giftCard redeem rejected while paused (verified)");
     }
 
-    const gcPropUnpause = await gcSettings.proposePaused(false, undefined, 60_000);
+    const gcPropUnpause = await gcSettings.proposePaused(false);
     await gcPropUnpause.built.sign();
     await gcPropUnpause.built.submit();
     await waitForTx(provider, gcPropUnpause.built.txHash, ezeAddress);
