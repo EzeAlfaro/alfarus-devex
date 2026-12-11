@@ -498,7 +498,7 @@ export class FirstLightContract {
       minDepositLovelace: params.minDepositLovelace ?? 2_000_000n,
       revealWindowMs: params.revealWindowMs ?? 3_600_000,
       responseWindowMs: params.responseWindowMs ?? 3_600_000,
-      tiersLovelace: params.tiersLovelace ?? [10_000_000n, 5_000_000n, 2_000_000n],
+      tiersLovelace: params.tiersLovelace ?? [2_000_000n, 5_000_000n, 10_000_000n],
       closingFromMs: null,
     };
 
@@ -691,10 +691,11 @@ export class FirstLightContract {
       }),
     ];
     if (feeLovelace > 0n) {
+      const treasuryOutputLovelace = feeLovelace < 1_000_000n ? 1_000_000n : feeLovelace;
       outputs.push(
         output({
           address: params.treasuryAddress,
-          value: { lovelace: feeLovelace },
+          value: { lovelace: treasuryOutputLovelace },
           label: "treasuryFee",
         }),
       );
@@ -842,10 +843,11 @@ export class FirstLightContract {
       }),
     ];
     if (feeLovelace > 0n) {
+      const treasuryOutputLovelace = feeLovelace < 1_000_000n ? 1_000_000n : feeLovelace;
       outputs.push(
         output({
           address: params.treasuryAddress,
-          value: { lovelace: feeLovelace },
+          value: { lovelace: treasuryOutputLovelace },
           label: "treasuryFee",
         }),
       );

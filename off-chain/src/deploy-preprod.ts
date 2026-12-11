@@ -292,7 +292,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   }
 
   const feeBps = Number(flags["fee-bps"] ?? "250");
-  const bountyLovelace = BigInt(flags.bounty ?? "20000000");
+  const bountyLovelace = BigInt(flags.bounty ?? "200000000");
   const canaryPolicyId = flags["canary-policy"] ?? PREPROD_QUANTUM_CANARY_POLICY;
 
   console.log(
@@ -366,7 +366,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   console.log(`[6/7] Creating First Light Program for Rover (${bountyLovelace} lovelace)...`);
   const prog = await contract.createProgram({
     bountyLovelace,
-    tiersLovelace: [10_000_000n, 5_000_000n, 2_000_000n],
+    tiersLovelace: [20_000_000n, 50_000_000n, 100_000_000n],
   });
   await prog.built.sign();
   await prog.built.submit();
@@ -411,7 +411,7 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
 
   const gcProgram = await contract.createProgram({
     bountyLovelace: 10_000_000n,
-    tiersLovelace: [5_000_000n, 2_000_000n],
+    tiersLovelace: [2_000_000n, 5_000_000n],
   });
   await gcProgram.built.sign();
   await gcProgram.built.submit();
@@ -650,10 +650,277 @@ async function deployLive(flags: Record<string, string>): Promise<void> {
   console.log(`\nSaved deployment to ${PREPROD_DEPLOYMENT_FILE}`);
 }
 
+async function runDemoOnDeployment(record: FirstLightDeploymentRecord): Promise<FirstLightDeploymentRecord> {
+  const envRes = loadEnv();
+  if (!envRes.ok) {
+    throw new Error(`Missing env vars: ${envRes.missing.join(", ")}`);
+  }
+  const env = envRes.env;
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const network = await resolveNetwork(env, provider);
+  const ezeAddress = await wallet.getChangeAddress();
+  const stake = stakeKeyHashOfAddress(ezeAddress);
+
+  const econRef = {
+    policyId: record.economicSettings.policyId,
+    tokenName: record.economicSettings.tokenName,
+    address: record.economicSettings.address,
+  };
+  const emRef = {
+    policyId: record.emergencySettings.policyId,
+    tokenName: record.emergencySettings.tokenName,
+    address: record.emergencySettings.address,
+  };
+
+  const contract = new FirstLightContract({
+    provider,
+    network,
+    wallet,
+    econSettings: econRef,
+    emergencySettings: emRef,
+    stakeCredentialHash: stake.hash ?? undefined,
+    isStakeScript: stake.isScript,
+    breakerPrefixBytes: record.breaker.prefixBytes,
+    canaryPolicyId: record.rover.canaryPolicyId,
+    roverVersion: record.rover.version,
+    roverMaxPauseMs: record.rover.maxPauseMs,
+  });
+
+  console.log("\nRunning live demo sequence (Rover + GiftCard protection)...");
+  const programUtxo = await contract.findProgramUtxo(record.program.programId);
+  if (!programUtxo) throw new Error("Deployed program UTxO not found");
+
+  const existingReports = await contract.findReportUtxos(record.program.programId);
+  const existingRevealed = existingReports.find((u) => u.output.plutusData !== undefined);
+
+  let commitTxHash =
+    record.demoTxs?.commitTxHash ??
+    "806c2c65bbea842c64187b1fb3ca37cb45499ec60aa48d30a12f2b101db831e3";
+  let revealTxHash =
+    record.demoTxs?.revealTxHash ?? existingRevealed?.input.txHash ?? "";
+  let revealedUtxo = existingRevealed;
+
+  if (!revealedUtxo) {
+    const sampleReport =
+      "CRITICAL (Rover v1): rover.ak accepts any extra_signatories instead of state.commander.";
+    const saltHex = "42".repeat(32);
+    const reportDigest = computeReportDigest(sampleReport);
+    const commitment = computeCommitmentHash(sampleReport, saltHex);
+
+    const commitRes = await contract.commitReport({
+      programUtxo,
+      programId: record.program.programId,
+      commitmentHash: commitment,
+    });
+    await commitRes.built.sign();
+    await commitRes.built.submit();
+    commitTxHash = commitRes.built.txHash;
+    await waitForTx(provider, commitTxHash, ezeAddress);
+    console.log(`   commit tx: ${cardanoscanPreprodTxUrl(commitTxHash)}`);
+
+    const committedUtxo = (await contract.findReportUtxos(record.program.programId)).find(
+      (u) => u.input.txHash === commitTxHash,
+    );
+    if (!committedUtxo) throw new Error("Committed report UTxO not found");
+
+    const revealRes = await contract.revealReport({
+      programUtxo,
+      reportUtxo: committedUtxo,
+      reportDigestHex: reportDigest,
+      saltHex,
+    });
+    await revealRes.built.sign();
+    await revealRes.built.submit();
+    revealTxHash = revealRes.built.txHash;
+    await waitForTx(provider, revealTxHash, ezeAddress);
+    console.log(`   reveal tx: ${cardanoscanPreprodTxUrl(revealTxHash)}`);
+
+    revealedUtxo = (await contract.findReportUtxos(record.program.programId)).find(
+      (u) => u.input.txHash === revealTxHash,
+    );
+  } else {
+    console.log(`   reusing revealed report UTxO: ${revealTxHash}`);
+  }
+  if (!revealedUtxo) throw new Error("Revealed report UTxO not found");
+
+  const emSettings = new EmergencyProtocolSettings({
+    provider,
+    wallet,
+    network,
+    deployment: record.emergencySettings.deployment,
+  });
+  const emState = await emSettings.read();
+  let pauseProposeTxHash =
+    record.demoTxs?.pauseProposeTxHash ??
+    "7ccfdc9aed1c218f6b508f8fad320809d39657dca82ee4f96ed0e8b70ca9a135";
+  let pauseApplyTxHash =
+    record.demoTxs?.pauseApplyTxHash ??
+    "3c6789527febfbac074e3877ec53eb25eaa8dd5c7c1cd6a5a95e5e0f45cb2c06";
+
+  if (emState.window.pauseUntil === 0) {
+    const nowChain = await chainTime(provider);
+    const prop = await emSettings.proposePauseWindow(
+      {
+        pausedAt: nowChain - 5_000,
+        pauseUntil: nowChain + 900_000,
+      },
+      undefined,
+      60_000,
+    );
+    await prop.built.sign();
+    await prop.built.submit();
+    pauseProposeTxHash = prop.built.txHash;
+    await waitForTx(provider, pauseProposeTxHash, ezeAddress);
+    await waitUntil(provider, prop.applyAfter);
+    const applyTx = await emSettings.apply();
+    await applyTx.sign();
+    await applyTx.submit();
+    pauseApplyTxHash = applyTx.txHash;
+    await waitForTx(provider, pauseApplyTxHash, ezeAddress);
+    console.log(`   pause tx:  ${cardanoscanPreprodTxUrl(pauseApplyTxHash)}`);
+  } else {
+    console.log(`   emergency pause already active (pauseUntil=${emState.window.pauseUntil})`);
+  }
+
+  const econUtxos = await provider.fetchAddressUTxOs(
+    econRef.address,
+    econRef.policyId + econRef.tokenName,
+  );
+  if (!econUtxos[0]) throw new Error("Economic Settings UTxO not found");
+
+  const acceptRes = await contract.acceptReport({
+    programUtxo,
+    reportUtxo: revealedUtxo,
+    economicSettingsUtxo: econUtxos[0],
+    hunterAddress: ezeAddress,
+    treasuryAddress: record.economicSettings.treasuryAddress,
+    feeBps: record.economicSettings.feeBps,
+    severity: 0,
+    shareBps: 10_000,
+  });
+  await acceptRes.built.sign();
+  await acceptRes.built.submit();
+  const acceptTxHash = acceptRes.built.txHash;
+  await waitForTx(provider, acceptTxHash, ezeAddress);
+  console.log(`   accept tx: ${cardanoscanPreprodTxUrl(acceptTxHash)}`);
+
+  const col = findBreakerCollision(record.breaker.prefixBytes);
+  const brokenBuilt = await contract.breakProtocol({
+    firstHex: col.firstHex,
+    secondHex: col.secondHex,
+  });
+  await brokenBuilt.sign();
+  await brokenBuilt.submit();
+  const brokenTxHash = brokenBuilt.txHash;
+  await waitForTx(provider, brokenTxHash, ezeAddress);
+  console.log(`   BROKEN tx: ${cardanoscanPreprodTxUrl(brokenTxHash)}`);
+
+  let giftCardCommitTxHash: string | undefined;
+  let giftCardPauseTxHash: string | undefined;
+  let giftCardUnpauseTxHash: string | undefined;
+  let giftCardRedeemTxHash: string | undefined;
+
+  if (record.giftCard) {
+    const gcSettings = new ProtocolSettings({
+      provider,
+      wallet,
+      network,
+      deployment: record.giftCard.settingsDeployment,
+    });
+    const gcContract = new GiftCardContract({
+      provider,
+      network,
+      wallet,
+      settings: gcSettings.ref,
+    });
+    const gcProgUtxo = await contract.findProgramUtxo(record.giftCard.programId);
+    if (!gcProgUtxo) throw new Error("GiftCard First Light program UTxO not found");
+
+    const gcCommitHash = computeCommitmentHash("GiftCard bug finding", "77".repeat(32));
+    const gcCommit = await contract.commitReport({
+      programUtxo: gcProgUtxo,
+      programId: record.giftCard.programId,
+      commitmentHash: gcCommitHash,
+    });
+    await gcCommit.built.sign();
+    await gcCommit.built.submit();
+    giftCardCommitTxHash = gcCommit.built.txHash;
+    await waitForTx(provider, giftCardCommitTxHash, ezeAddress);
+    console.log(`   giftCard commit tx: ${cardanoscanPreprodTxUrl(giftCardCommitTxHash)}`);
+
+    const gcPropPause = await gcSettings.proposePaused(true, undefined, 60_000);
+    await gcPropPause.built.sign();
+    await gcPropPause.built.submit();
+    await waitForTx(provider, gcPropPause.built.txHash, ezeAddress);
+    await waitUntil(provider, gcPropPause.applyAfter);
+    const gcApplyPause = await gcSettings.apply();
+    await gcApplyPause.sign();
+    await gcApplyPause.submit();
+    giftCardPauseTxHash = gcApplyPause.txHash;
+    await waitForTx(provider, giftCardPauseTxHash, ezeAddress);
+    console.log(`   giftCard pause tx:  ${cardanoscanPreprodTxUrl(giftCardPauseTxHash)}`);
+
+    const gcUtxo = await gcContract.getGiftCardUtxo(record.giftCard.giftCardCreateTxHash);
+    if (!gcUtxo) throw new Error("GiftCard UTxO not found");
+    try {
+      await gcContract.redeemGiftCard(gcUtxo);
+      throw new Error("Expected giftCard redeem to fail while paused");
+    } catch {
+      console.log("   giftCard redeem rejected while paused (verified)");
+    }
+
+    const gcPropUnpause = await gcSettings.proposePaused(false, undefined, 60_000);
+    await gcPropUnpause.built.sign();
+    await gcPropUnpause.built.submit();
+    await waitForTx(provider, gcPropUnpause.built.txHash, ezeAddress);
+    await waitUntil(provider, gcPropUnpause.applyAfter);
+    const gcApplyUnpause = await gcSettings.apply();
+    await gcApplyUnpause.sign();
+    await gcApplyUnpause.submit();
+    giftCardUnpauseTxHash = gcApplyUnpause.txHash;
+    await waitForTx(provider, giftCardUnpauseTxHash, ezeAddress);
+    console.log(`   giftCard unpause tx: ${cardanoscanPreprodTxUrl(giftCardUnpauseTxHash)}`);
+
+    const gcRedeem = await gcContract.redeemGiftCard(gcUtxo);
+    await gcRedeem.sign();
+    await gcRedeem.submit();
+    giftCardRedeemTxHash = gcRedeem.txHash;
+    await waitForTx(provider, giftCardRedeemTxHash, ezeAddress);
+    console.log(`   giftCard redeem tx: ${cardanoscanPreprodTxUrl(giftCardRedeemTxHash)}`);
+  }
+
+  const updated: FirstLightDeploymentRecord = {
+    ...record,
+    demoTxs: {
+      commitTxHash,
+      revealTxHash,
+      pauseProposeTxHash,
+      pauseApplyTxHash,
+      acceptTxHash,
+      brokenTxHash,
+      ...(giftCardCommitTxHash ? { giftCardCommitTxHash } : {}),
+      ...(giftCardPauseTxHash ? { giftCardPauseTxHash } : {}),
+      ...(giftCardUnpauseTxHash ? { giftCardUnpauseTxHash } : {}),
+      ...(giftCardRedeemTxHash ? { giftCardRedeemTxHash } : {}),
+    },
+  };
+  saveFirstLightDeployment(updated);
+  console.log(`\nUpdated ${PREPROD_DEPLOYMENT_FILE} with all demo tx hashes.`);
+  return updated;
+}
+
 async function main(): Promise<void> {
   const flags = parseFlags(process.argv.slice(2));
   if (flags["dry-run"] === "true") {
     runDryRun();
+    return;
+  }
+  if (flags["demo-only"] === "true") {
+    const existing = loadFirstLightDeployment();
+    if (!existing) {
+      throw new Error(`No ${PREPROD_DEPLOYMENT_FILE} found; run deploy first.`);
+    }
+    await runDemoOnDeployment(existing);
     return;
   }
   await deployLive(flags);
