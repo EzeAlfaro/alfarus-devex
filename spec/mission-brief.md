@@ -71,7 +71,8 @@ duplicate, or sent noise gets nothing; the deposit makes noise expensive.
   "verification": {
     "kind": "script | committee | both",
     "script": "url to the checker, if any",
-    "judges": ["name or on-chain credential"]
+    "judges": ["name or on-chain credential"],
+    "x402": { "url": "verifier endpoint", "price": "integer, smallest unit", "currency": "ADA | <policy id>.<asset name hex>" }
   },
   "rewards": {
     "currency": "ADA | <policy id>.<asset name hex>",
@@ -84,7 +85,7 @@ duplicate, or sent noise gets nothing; the deposit makes noise expensive.
     "reveal_until": "ISO 8601",
     "deadline": "ISO 8601"
   },
-  "resources": [{ "label": "string", "url": "repo, dataset, paper" }],
+  "resources": [{ "label": "string", "url": "repo, dataset, paper", "x402": "optional price per call" }],
   "license": "terms for revealed contributions",
   "onchain": {
     "network": "preprod | mainnet",
@@ -96,7 +97,13 @@ duplicate, or sent noise gets nothing; the deposit makes noise expensive.
 
 `currency` sets the mission's `Currency` on-chain: `Ada`, or
 `Token { policy, name }` for a native token such as a dollar stablecoin, so
-a contributor's reward doesn't swing with the market. Amounts are always in
+a contributor's reward doesn't swing with the market.
+
+`x402` (optional, roadmap) marks a verifier or a dataset that is paid per
+call over HTTP with [x402 on Cardano](https://cardano.org/glossary/x402/)
+(`@x402/cardano`). An agent gets `402 Payment Required`, pays in ADA or a
+stablecoin, and retries: no account, no API key, no human. Whoever runs the
+verifier or serves the data earns per call. Amounts are always in
 the token's smallest unit.
 
 ## Examples
