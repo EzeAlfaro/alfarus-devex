@@ -93,3 +93,8 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 4. Emergency Settings (`apply_delay = 0`, auth = guardians) with the unpaused value.
 5. `rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000)`, then lock the rover UTxO.
 6. Create a program for the rover with a bounty.
+7. Gift card (template, unmodified): deploy its Settings (`settings_typed`,
+   value `ProtocolSettings { pause_protocol }`) with `apply_delay = 0` and the
+   guardians as `propose_auth`/`apply_auth`; mint a gift card bound to it; create
+   a First Light program for it. Demo: commit a finding against the gift card,
+   guardians set `pause_protocol = True`, redeem fails, unpause, redeem works.
