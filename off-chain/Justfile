@@ -30,9 +30,13 @@ test: _install
 dev: _install
     npm run start
 
-# Run the First Light Hunter Agent (commit | reveal | verify | demo).
+# Run the First Light Hunter Agent (commit | reveal | accept | claim | break | demo).
 hunter *args: _install
     npx tsx src/hunter-agent.ts {{args}}
+
+# Deploy First Light to Preprod following spec/first-light-abi.md (--dry-run supported).
+deploy-preprod *args: _install
+    npx tsx src/deploy-preprod.ts {{args}}
 
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
 # key, and save it to settings.json. Gift cards are bound to it. <delay> is the

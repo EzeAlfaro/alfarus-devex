@@ -8,8 +8,10 @@ export type ChainConfig = {
   blockfrostKey: string;
   koiosKey: string;
   vaultAddress: string;
-  settingsAddress: string;
-  settingsPolicy: string;
+  emergencyAddress: string;
+  emergencyPolicy: string;
+  econAddress: string;
+  econPolicy: string;
 };
 
 export type PreprodTip = {
@@ -38,24 +40,48 @@ export type BountyVault = {
 
 export type CommitEntry = {
   commitId: string;
-  vaultId: string;
+  programId: string;
+  reportDigest: string;
   commitmentHash: string;
   hunterAddress: string;
-  phase: "COMMITTED" | "REVEALED" | "PAID";
+  phase: "COMMITTED" | "REVEALED" | "ACCEPTED" | "CLAIMED";
   committedAt: string;
   commitTxHash: string;
   revealTxHash: string | null;
+  settleTxHash: string | null;
   isLiveOnChain: boolean;
 };
 
-export type PauseState = {
-  paused: boolean;
+export type EmergencyPauseState = {
+  pausedAt: number;
+  pauseUntil: number;
+  maxPauseMs: number;
   applyDelayMs: number;
-  pendingPaused: boolean | null;
+  settingsPolicyId: string;
+  settingsAddress: string;
+  settingsTxHash: string | null;
+  source: "preprod-live" | "awaiting-deploy" | "simulated";
+};
+
+export type EconomicSettingsState = {
+  feeBps: number;
+  treasuryAddress: string;
+  applyDelayMs: number;
   settingsPolicyId: string;
   settingsAddress: string;
   settingsTxHash: string | null;
   source: "preprod-live" | "awaiting-deploy";
+};
+
+export type BreakerCollisionResult = {
+  prefixBytes: number;
+  prefixHex: string;
+  firstHex: string;
+  secondHex: string;
+  digest1Hex: string;
+  digest2Hex: string;
+  attempts: number;
+  elapsedMs: number;
 };
 
 export function cardanoscanTxUrl(txHash: string): string {
@@ -75,17 +101,85 @@ export function shortenHex(value: string, head = 10, tail = 8): string {
   return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }
 
-export function computeCommitmentHex(reportPayload: string, saltHex: string): string {
+/**
+ * First Light commitment per spec/first-light-abi.md:
+ *   report_digest = blake2b_256(report_utf8)
+ *   commitment    = blake2b_256(report_digest || salt)
+ */
+export function computeCommitmentHex(
+  reportPayload: string,
+  saltHex: string,
+): { reportDigest: string; commitment: string } {
   const cleanSalt = saltHex.trim().toLowerCase().replace(/^0x/, "");
   if (!cleanSalt || cleanSalt.length % 2 !== 0 || !/^[0-9a-f]+$/.test(cleanSalt)) {
     throw new Error("Salt must be an even-length hex string");
   }
-  const reportBytes = utf8ToBytes(reportPayload);
+  const digestBytes = blake2b(utf8ToBytes(reportPayload), { dkLen: 32 });
   const saltBytes = hexToBytes(cleanSalt);
-  const preimage = new Uint8Array(reportBytes.length + saltBytes.length);
-  preimage.set(reportBytes, 0);
-  preimage.set(saltBytes, reportBytes.length);
-  return bytesToHex(blake2b(preimage, { dkLen: 32 }));
+  const preimage = new Uint8Array(digestBytes.length + saltBytes.length);
+  preimage.set(digestBytes, 0);
+  preimage.set(saltBytes, digestBytes.length);
+  return {
+    reportDigest: bytesToHex(digestBytes),
+    commitment: bytesToHex(blake2b(preimage, { dkLen: 32 })),
+  };
+}
+
+export function findBreakerCollisionBrowser(
+  prefixBytes = 2,
+): BreakerCollisionResult {
+  const t0 = performance.now();
+  const seen = new Map<string, { input: Uint8Array; digestHex: string }>();
+  const prefixChars = prefixBytes * 2;
+
+  for (let i = 0; i < 500_000; i++) {
+    const input = utf8ToBytes(`first-light-breaker-${i}`);
+    const digestHex = bytesToHex(blake2b(input, { dkLen: 32 }));
+    const prefixHex = digestHex.slice(0, prefixChars);
+    const prev = seen.get(prefixHex);
+    if (prev) {
+      return {
+        prefixBytes,
+        prefixHex,
+        firstHex: bytesToHex(prev.input),
+        secondHex: bytesToHex(input),
+        digest1Hex: prev.digestHex,
+        digest2Hex: digestHex,
+        attempts: i + 1,
+        elapsedMs: Math.max(1, Math.round(performance.now() - t0)),
+      };
+    }
+    seen.set(prefixHex, { input, digestHex });
+  }
+  throw new Error("No collision found within search limit");
+}
+
+export function isPauseWindowActive(
+  pausedAt: number,
+  pauseUntil: number,
+  nowMs: number,
+  maxPauseMs = 3_600_000,
+): boolean {
+  const length = pauseUntil - pausedAt;
+  if (length <= 0 || length > maxPauseMs) return false;
+  return nowMs >= pausedAt && nowMs < pauseUntil;
+}
+
+export function formatHHMM(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+export function formatCountdown(remainingMs: number): string {
+  const totalSec = Math.max(0, Math.floor(remainingMs / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
 }
 
 export function randomSaltHex(bytesLen = 32): string {
@@ -102,8 +196,10 @@ export function defaultChainConfig(): ChainConfig {
     blockfrostKey,
     koiosKey: import.meta.env.VITE_KOIOS_API_KEY ?? "",
     vaultAddress: import.meta.env.VITE_FIRST_LIGHT_VAULT_ADDRESS ?? "",
-    settingsAddress: import.meta.env.VITE_FIRST_LIGHT_SETTINGS_ADDRESS ?? "",
-    settingsPolicy: import.meta.env.VITE_FIRST_LIGHT_SETTINGS_POLICY ?? "",
+    emergencyAddress: import.meta.env.VITE_FIRST_LIGHT_SETTINGS_ADDRESS ?? "",
+    emergencyPolicy: import.meta.env.VITE_FIRST_LIGHT_SETTINGS_POLICY ?? "",
+    econAddress: import.meta.env.VITE_FIRST_LIGHT_ECON_ADDRESS ?? "",
+    econPolicy: import.meta.env.VITE_FIRST_LIGHT_ECON_POLICY ?? "",
   };
 }
 
@@ -216,43 +312,53 @@ export async function fetchAddressUtxoCount(
   };
 }
 
-// Staged Preprod baseline shown until `onchain` branch deploys final plutus.json vaults.
-export const STAGED_PAUSE_STATE: PauseState = {
-  paused: false,
-  applyDelayMs: 60_000,
-  pendingPaused: null,
-  settingsPolicyId: "staged_contracts_library_settings_policy",
-  settingsAddress: "addr_test1w_awaiting_onchain_settings_deploy",
+export const STAGED_EMERGENCY_STATE: EmergencyPauseState = {
+  pausedAt: 0,
+  pauseUntil: 0,
+  maxPauseMs: 3_600_000,
+  applyDelayMs: 0,
+  settingsPolicyId: "staged_emergency_settings_policy",
+  settingsAddress: "addr_test1w_awaiting_preprod_deploy",
+  settingsTxHash: null,
+  source: "awaiting-deploy",
+};
+
+export const STAGED_ECONOMIC_STATE: EconomicSettingsState = {
+  feeBps: 250,
+  treasuryAddress: "addr_test1q_treasury_pending_deploy",
+  applyDelayMs: 86_400_000,
+  settingsPolicyId: "staged_economic_settings_policy",
+  settingsAddress: "addr_test1w_awaiting_preprod_deploy",
   settingsTxHash: null,
   source: "awaiting-deploy",
 };
 
 export const STAGED_VAULTS: BountyVault[] = [
   {
-    id: "vault-preprod-01",
-    protocol: "Alfarus Core Vault",
-    scope: "Aiken v1.1 spending validators & ContractsLibrary Settings gate",
-    rewardAda: 15_000,
+    id: "vault-rover-v1",
+    protocol: "Rover v1 (Demo Consumer)",
+    scope: "rover.ak v1 — commander signature check + EmergencySettings + Breaker(2)",
+    rewardAda: 20,
     minSeverity: "Critical",
-    commitDeadline: "2026-12-13 18:00 UTC",
-    revealWindowHours: 24,
+    commitDeadline: "Active window (1h reveal)",
+    revealWindowHours: 1,
     status: "OPEN",
-    scriptAddress: "addr_test1w_awaiting_onchain_plutus_json",
-    utxoRef: "pending-onchain-deploy#0",
+    scriptAddress: "addr_test1w_first_light_preprod",
+    utxoRef: "Run deploy-preprod for live UTxO",
     txHash: "",
     isLiveOnChain: false,
   },
   {
-    id: "vault-preprod-02",
-    protocol: "Cardano x402 Escrow",
-    scope: "HTTP 402 settlement & double-satisfaction guards",
-    rewardAda: 8_500,
+    id: "vault-first-light-core",
+    protocol: "First Light Vault Pool",
+    scope: "EconomicSettings (24h delay) + multi-purpose P/R token settlement",
+    rewardAda: 100,
     minSeverity: "High",
-    commitDeadline: "2026-12-14 12:00 UTC",
-    revealWindowHours: 12,
+    commitDeadline: "2026-12-13 18:00 UTC",
+    revealWindowHours: 24,
     status: "OPEN",
-    scriptAddress: "addr_test1w_awaiting_onchain_plutus_json",
-    utxoRef: "pending-onchain-deploy#1",
+    scriptAddress: "addr_test1w_first_light_preprod",
+    utxoRef: "Staged program template",
     txHash: "",
     isLiveOnChain: false,
   },
@@ -261,7 +367,9 @@ export const STAGED_VAULTS: BountyVault[] = [
 export const STAGED_COMMITS: CommitEntry[] = [
   {
     commitId: "commit-78e9b433d07e",
-    vaultId: "vault-preprod-01",
+    programId: "rover-v1",
+    reportDigest:
+      "d0898e97d180e1df56cb218da26a5375a0311dfe15d767faeb73666751b9d699",
     commitmentHash:
       "78e9b433d07e1b7a0e2345994fb5da9a5e293e9a50c5d41464f26befc723152b",
     hunterAddress: "addr_test1qz_hunter_agent_01",
@@ -269,18 +377,22 @@ export const STAGED_COMMITS: CommitEntry[] = [
     committedAt: "2026-12-11T00:47:07.000Z",
     commitTxHash: "",
     revealTxHash: null,
+    settleTxHash: null,
     isLiveOnChain: false,
   },
   {
     commitId: "commit-41c0a92e881f",
-    vaultId: "vault-preprod-02",
+    programId: "rover-v1",
+    reportDigest:
+      "94f023c89a21f1be781e044162cf7210bd2bb0cf6bb7a6de93f3fa50f9f8e1a2",
     commitmentHash:
       "41c0a92e881f09b22d84a6739f44ce8104a8e3b972cc5d0194885bc9d20b67a4",
     hunterAddress: "addr_test1qz_hunter_agent_02",
-    phase: "REVEALED",
+    phase: "ACCEPTED",
     committedAt: "2026-12-10T22:15:00.000Z",
     commitTxHash: "",
     revealTxHash: "",
+    settleTxHash: "",
     isLiveOnChain: false,
   },
 ];

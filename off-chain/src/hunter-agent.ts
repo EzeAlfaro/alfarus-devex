@@ -2,23 +2,30 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
+import { loadFirstLightDeployment } from "./deploy-preprod.js";
+import { FirstLightContract, paymentKeyHashOfAddress } from "./first-light.js";
 import {
   cardanoscanPreprodTxUrl,
   type CommitRecord,
   computeCommitmentHash,
   computeReportDigest,
+  findBreakerCollision,
   inspectBlueprintForFirstLight,
   verifyCommitment,
 } from "./hunter.js";
 import {
   createProvider,
   createWalletFromEnv,
-  loadDeployment,
   loadEnv,
   loadReadOnlyEnv,
   resolveNetwork,
+  waitForTx,
 } from "./node.js";
-import { chainTime, ProtocolSettings } from "./settings.js";
+import {
+  chainTime,
+  EmergencyProtocolSettings,
+  isPauseWindowActive,
+} from "./settings.js";
 
 const DEFAULT_STORE_DIR = resolve(process.cwd(), ".hunter-commits");
 
@@ -77,40 +84,90 @@ export function listCommitRecords(dir = DEFAULT_STORE_DIR): CommitRecord[] {
 }
 
 export async function createHunterCommit(params: {
-  vaultId: string;
+  programId: string;
   reportPayload: string;
+  severityClaim?: number;
   hunterAddress?: string;
+  hunterVkh?: string;
   storeDir?: string;
+  submitOnChain?: boolean;
 }): Promise<{ record: CommitRecord; filePath: string }> {
   const saltHex = randomBytes(32).toString("hex");
+  const reportDigest = computeReportDigest(params.reportPayload);
   const commitmentHash = computeCommitmentHash(params.reportPayload, saltHex);
-  const reportHash = computeReportDigest(params.reportPayload);
   const commitId = `commit-${commitmentHash.slice(0, 12)}`;
 
   let hunterAddress = params.hunterAddress ?? "addr_test1_hunter_pending_wallet";
+  let hunterVkh = params.hunterVkh ?? "00".repeat(28);
+  let committedAtMs = Date.now();
+  let commitTxHash: string | null = null;
+  let status: CommitRecord["status"] = "staged";
+
   const envRes = loadEnv();
+  const deployed = loadFirstLightDeployment();
+
   if (envRes.ok && !params.hunterAddress) {
     try {
-      const { wallet } = await createWalletFromEnv(envRes.env);
+      const { wallet, provider } = await createWalletFromEnv(envRes.env);
       hunterAddress = await wallet.getChangeAddress();
-    } catch {
-      // Keep fallback label when wallet cannot initialize offline
+      hunterVkh = paymentKeyHashOfAddress(hunterAddress);
+
+      if (params.submitOnChain !== false && deployed) {
+        const network = await resolveNetwork(envRes.env, provider);
+        const contract = new FirstLightContract({
+          provider,
+          network,
+          wallet,
+          econSettings: {
+            policyId: deployed.economicSettings.policyId,
+            tokenName: deployed.economicSettings.tokenName,
+            address: deployed.economicSettings.address,
+          },
+          emergencySettings: {
+            policyId: deployed.emergencySettings.policyId,
+            tokenName: deployed.emergencySettings.tokenName,
+            address: deployed.emergencySettings.address,
+          },
+        });
+        const programUtxo = await contract.findProgramUtxo(params.programId);
+        if (programUtxo) {
+          const builtRes = await contract.commitReport({
+            programUtxo,
+            programId: params.programId,
+            commitmentHash,
+            severityClaim: params.severityClaim ?? 0,
+          });
+          await builtRes.built.sign();
+          await builtRes.built.submit();
+          commitTxHash = builtRes.built.txHash;
+          committedAtMs = builtRes.committedAtMs;
+          status = "committed_onchain";
+          await waitForTx(provider, commitTxHash, hunterAddress);
+        }
+      }
+    } catch (err) {
+      if (params.submitOnChain) throw err;
     }
   }
 
   const record: CommitRecord = {
     commitId,
-    vaultId: params.vaultId,
+    programId: params.programId,
     hunterAddress,
+    hunterVkh,
+    severityClaim: params.severityClaim ?? 0,
     reportPayload: params.reportPayload,
-    reportHash,
+    reportDigest,
     saltHex,
     commitmentHash,
+    committedAtMs,
+    revealedAtMs: null,
     createdAt: new Date().toISOString(),
     revealedAt: null,
-    status: "staged",
-    commitTxHash: null,
+    status,
+    commitTxHash,
     revealTxHash: null,
+    settleTxHash: null,
   };
 
   const filePath = saveCommitRecord(record, params.storeDir);
@@ -120,10 +177,11 @@ export async function createHunterCommit(params: {
 export async function revealHunterCommit(params: {
   commitId: string;
   storeDir?: string;
+  submitOnChain?: boolean;
 }): Promise<{
   record: CommitRecord;
   verified: boolean;
-  protocolPaused: boolean | null;
+  emergencyPaused: boolean | null;
   blueprintReady: boolean;
 }> {
   const record = loadCommitRecord(params.commitId, params.storeDir);
@@ -138,43 +196,156 @@ export async function revealHunterCommit(params: {
     );
   }
 
-  let protocolPaused: boolean | null = null;
-  const deployment = loadDeployment();
+  let emergencyPaused: boolean | null = null;
+  let revealTxHash = record.revealTxHash;
+  let revealedAtMs = record.revealedAtMs;
+  let status: CommitRecord["status"] = "revealed_staged";
+
+  const deployed = loadFirstLightDeployment();
   const envRes = loadEnv();
-  if (deployment && envRes.ok) {
+  if (deployed && envRes.ok) {
     try {
       const { wallet, provider } = await createWalletFromEnv(envRes.env);
       const network = await resolveNetwork(envRes.env, provider);
-      const settings = new ProtocolSettings({ provider, wallet, network, deployment });
-      const state = await settings.read();
-      protocolPaused = state.paused;
-      if (state.paused) {
-        throw new Error(
-          "ProtocolSettings pause_protocol = true (emergency pause active; reveal blocked).",
-        );
+      const emergency = new EmergencyProtocolSettings({
+        provider,
+        wallet,
+        network,
+        deployment: deployed.emergencySettings.deployment,
+      });
+      const emState = await emergency.read();
+      emergencyPaused = isPauseWindowActive(emState.window, await chainTime(provider));
+
+      if (params.submitOnChain !== false && record.commitTxHash) {
+        const contract = new FirstLightContract({
+          provider,
+          network,
+          wallet,
+          econSettings: {
+            policyId: deployed.economicSettings.policyId,
+            tokenName: deployed.economicSettings.tokenName,
+            address: deployed.economicSettings.address,
+          },
+          emergencySettings: emergency.ref,
+        });
+        const programUtxo = await contract.findProgramUtxo(record.programId);
+        const reportUtxos = await contract.findReportUtxos(record.programId);
+        const reportUtxo = reportUtxos.find((u) => u.input.txHash === record.commitTxHash);
+        if (programUtxo && reportUtxo) {
+          const builtRes = await contract.revealReport({
+            programUtxo,
+            reportUtxo,
+            reportDigestHex: record.reportDigest,
+            saltHex: record.saltHex,
+          });
+          await builtRes.built.sign();
+          await builtRes.built.submit();
+          revealTxHash = builtRes.built.txHash;
+          revealedAtMs = builtRes.revealedAtMs;
+          status = "revealed_onchain";
+          await waitForTx(provider, revealTxHash, await wallet.getChangeAddress());
+        }
       }
     } catch (err) {
-      if (err instanceof Error && err.message.includes("emergency pause active")) {
-        throw err;
-      }
-      // Settings UTxO may not be deployed yet on Preprod; continue gracefully.
+      if (params.submitOnChain) throw err;
     }
   }
 
   const bp = inspectBlueprintForFirstLight();
   const updated: CommitRecord = {
     ...record,
+    revealedAtMs,
     revealedAt: new Date().toISOString(),
-    status: bp.hasFirstLightValidators ? "revealed_staged" : "revealed_staged",
+    revealTxHash,
+    status,
   };
   saveCommitRecord(updated, params.storeDir);
 
   return {
     record: updated,
     verified,
-    protocolPaused,
+    emergencyPaused,
     blueprintReady: bp.hasFirstLightValidators,
   };
+}
+
+async function settleCommit(
+  mode: "accept" | "claim",
+  commitId: string,
+  severity: number,
+  shareBps: number,
+): Promise<void> {
+  const record = loadCommitRecord(commitId);
+  const deployed = loadFirstLightDeployment();
+  const envRes = loadEnv();
+  if (!deployed || !envRes.ok) {
+    throw new Error(
+      "On-chain settle requires deployment-preprod.json and configured wallet/provider env.",
+    );
+  }
+  const { wallet, provider } = await createWalletFromEnv(envRes.env);
+  const network = await resolveNetwork(envRes.env, provider);
+  const contract = new FirstLightContract({
+    provider,
+    network,
+    wallet,
+    econSettings: {
+      policyId: deployed.economicSettings.policyId,
+      tokenName: deployed.economicSettings.tokenName,
+      address: deployed.economicSettings.address,
+    },
+  });
+
+  const programUtxo = await contract.findProgramUtxo(record.programId);
+  const reportUtxos = await contract.findReportUtxos(record.programId);
+  const reportUtxo = reportUtxos.find(
+    (u) => u.input.txHash === (record.revealTxHash ?? record.commitTxHash),
+  );
+  if (!programUtxo || !reportUtxo) {
+    throw new Error("Could not locate live Program or Report UTxO on-chain.");
+  }
+
+  const econUtxos = await provider.fetchAddressUTxOs(
+    deployed.economicSettings.address,
+    deployed.economicSettings.policyId + deployed.economicSettings.tokenName,
+  );
+  const econUtxo = econUtxos[0];
+  if (!econUtxo) throw new Error("Economic Settings UTxO not found on-chain.");
+
+  const res =
+    mode === "accept"
+      ? await contract.acceptReport({
+          programUtxo,
+          reportUtxo,
+          economicSettingsUtxo: econUtxo,
+          hunterAddress: record.hunterAddress,
+          treasuryAddress: deployed.economicSettings.treasuryAddress,
+          feeBps: deployed.economicSettings.feeBps,
+          severity,
+          shareBps,
+        })
+      : await contract.claimReport({
+          programUtxo,
+          reportUtxo,
+          economicSettingsUtxo: econUtxo,
+          hunterAddress: record.hunterAddress,
+          treasuryAddress: deployed.economicSettings.treasuryAddress,
+          feeBps: deployed.economicSettings.feeBps,
+        });
+
+  await res.built.sign();
+  await res.built.submit();
+  await waitForTx(provider, res.built.txHash, await wallet.getChangeAddress());
+
+  const updated: CommitRecord = {
+    ...record,
+    settleTxHash: res.built.txHash,
+    status: mode === "accept" ? "accepted_onchain" : "claimed_onchain",
+  };
+  saveCommitRecord(updated);
+  console.log(`[First Light] Report ${mode}ed on-chain!`);
+  console.log(`  payout: ${res.payoutLovelace} lovelace | fee: ${res.feeLovelace} lovelace`);
+  console.log(`  tx:     ${cardanoscanPreprodTxUrl(res.built.txHash)}`);
 }
 
 async function checkPreprodConnectivity(): Promise<string> {
@@ -198,29 +369,29 @@ async function runCli(): Promise<void> {
 
   switch (command) {
     case "commit": {
-      const vaultId = flags.vault ?? "vault-01";
+      const deployed = loadFirstLightDeployment();
+      const programId = flags.program ?? flags.vault ?? deployed?.program.programId ?? "00".repeat(28);
       const rawReport = flags.report;
       if (!rawReport) {
-        throw new Error("Usage: hunter commit --vault <id> --report <text|@file>");
+        throw new Error("Usage: hunter commit --program <hexId> --report <text|@file>");
       }
       const reportPayload = readReportInput(rawReport);
       const { record, filePath } = await createHunterCommit({
-        vaultId,
+        programId,
         reportPayload,
+        severityClaim: Number(flags.severity ?? "0"),
         hunterAddress: flags.hunter,
+        submitOnChain: flags.stage !== "true",
       });
       console.log("[First Light Hunter Agent] Commit generated");
       console.log(`  commitId:       ${record.commitId}`);
-      console.log(`  vaultId:        ${record.vaultId}`);
+      console.log(`  programId:      ${record.programId}`);
+      console.log(`  reportDigest:   ${record.reportDigest}`);
       console.log(`  commitmentHash: ${record.commitmentHash}`);
-      console.log(`  saltHex:        ${record.saltHex.slice(0, 12)}... (stored securely)`);
+      console.log(`  status:         ${record.status}`);
       console.log(`  savedTo:        ${filePath}`);
-      if (!bp.hasFirstLightValidators) {
-        console.log(
-          "  onChainStatus:  Staged — awaiting First Light validators in on-chain/plutus.json (branch onchain)",
-        );
-      } else {
-        console.log(`  validators:     ${bp.firstLightValidators.join(", ")}`);
+      if (record.commitTxHash) {
+        console.log(`  tx:             ${cardanoscanPreprodTxUrl(record.commitTxHash)}`);
       }
       break;
     }
@@ -230,17 +401,79 @@ async function runCli(): Promise<void> {
       if (!commitId) {
         throw new Error("Usage: hunter reveal --commit-id <id>");
       }
-      const res = await revealHunterCommit({ commitId });
-      console.log("[First Light Hunter Agent] Reveal verified & staged");
-      console.log(`  commitId:       ${res.record.commitId}`);
-      console.log(`  verifiedMatch:  ${res.verified}`);
-      console.log(`  protocolPaused: ${res.protocolPaused ?? "not deployed yet"}`);
-      console.log(`  commitmentHash: ${res.record.commitmentHash}`);
-      console.log(`  revealedAt:     ${res.record.revealedAt}`);
-      if (!res.blueprintReady) {
-        console.log(
-          "  onChainStatus:  Staged — awaiting First Light validators in on-chain/plutus.json (branch onchain)",
-        );
+      const res = await revealHunterCommit({
+        commitId,
+        submitOnChain: flags.stage !== "true",
+      });
+      console.log("[First Light Hunter Agent] Reveal verified");
+      console.log(`  commitId:        ${res.record.commitId}`);
+      console.log(`  verifiedMatch:   ${res.verified}`);
+      console.log(`  emergencyPaused: ${res.emergencyPaused ?? "not deployed yet"}`);
+      console.log(`  reportDigest:    ${res.record.reportDigest}`);
+      console.log(`  status:          ${res.record.status}`);
+      if (res.record.revealTxHash) {
+        console.log(`  tx:              ${cardanoscanPreprodTxUrl(res.record.revealTxHash)}`);
+      }
+      break;
+    }
+
+    case "accept": {
+      const commitId = flags["commit-id"] ?? flags.id;
+      if (!commitId) {
+        throw new Error("Usage: hunter accept --commit-id <id> [--severity 0] [--share-bps 10000]");
+      }
+      await settleCommit(
+        "accept",
+        commitId,
+        Number(flags.severity ?? "0"),
+        Number(flags["share-bps"] ?? "10000"),
+      );
+      break;
+    }
+
+    case "claim": {
+      const commitId = flags["commit-id"] ?? flags.id;
+      if (!commitId) {
+        throw new Error("Usage: hunter claim --commit-id <id>");
+      }
+      await settleCommit("claim", commitId, 0, 10_000);
+      break;
+    }
+
+    case "break": {
+      const prefixBytes = Number(flags["prefix-bytes"] ?? "2");
+      const collision = findBreakerCollision(prefixBytes);
+      console.log(`[First Light Breaker (prefix_bytes=${prefixBytes})] Collision found in ${collision.attempts} attempts!`);
+      console.log(`  prefixHex: 0x${collision.prefixHex}`);
+      console.log(`  firstHex:  ${collision.firstHex}`);
+      console.log(`  secondHex: ${collision.secondHex}`);
+      console.log(`  digest1:   ${collision.digest1Hex}`);
+      console.log(`  digest2:   ${collision.digest2Hex}`);
+
+      const deployed = loadFirstLightDeployment();
+      const envRes = loadEnv();
+      if (flags.submit === "true" && deployed && envRes.ok) {
+        const { wallet, provider } = await createWalletFromEnv(envRes.env);
+        const network = await resolveNetwork(envRes.env, provider);
+        const contract = new FirstLightContract({
+          provider,
+          network,
+          wallet,
+          econSettings: {
+            policyId: deployed.economicSettings.policyId,
+            tokenName: deployed.economicSettings.tokenName,
+            address: deployed.economicSettings.address,
+          },
+          breakerPrefixBytes: prefixBytes,
+        });
+        const built = await contract.breakProtocol({
+          firstHex: collision.firstHex,
+          secondHex: collision.secondHex,
+        });
+        await built.sign();
+        await built.submit();
+        await waitForTx(provider, built.txHash, await wallet.getChangeAddress());
+        console.log(`  BROKEN tx: ${cardanoscanPreprodTxUrl(built.txHash)}`);
       }
       break;
     }
@@ -274,55 +507,53 @@ async function runCli(): Promise<void> {
           ? ` | tx: ${cardanoscanPreprodTxUrl(r.commitTxHash)}`
           : "";
         console.log(
-          `${r.commitId} | ${r.vaultId} | ${r.status} | ${r.commitmentHash.slice(0, 16)}...${txNote}`,
+          `${r.commitId} | prog=${r.programId.slice(0, 10)}... | ${r.status} | ${r.commitmentHash.slice(0, 16)}...${txNote}`,
         );
       }
       break;
     }
 
     case "demo": {
-      console.log("=== First Light — Autonomous Hunter Agent (Commit-Reveal Demo) ===");
+      console.log("=== First Light — Autonomous Hunter Agent (Commit-Reveal + Breaker Demo) ===");
       console.log(
         "Blueprint status:",
         bp.hasFirstLightValidators
           ? `First Light validators ready (${bp.firstLightValidators.join(", ")})`
-          : bp.hasBlueprint
-            ? `Template blueprint only (${bp.validators.join(", ")}); awaiting First Light validators from branch onchain`
-            : "No plutus.json bundled yet; running in cryptographic staging mode",
+          : "Missing First Light validators",
       );
       if (flags["skip-network"] !== "true") {
         console.log("Chain check:     ", await checkPreprodConnectivity());
       }
 
       const sampleReport =
-        "CRITICAL: Double-satisfaction vulnerability in reward withdrawal validator when multiple script inputs share output datum.";
+        "CRITICAL (Rover v1): rover.ak accepts any extra_signatories instead of checking state.commander.";
       const saltHex = randomBytes(32).toString("hex");
-      const commitmentHash = computeCommitmentHash(sampleReport, saltHex);
       const reportDigest = computeReportDigest(sampleReport);
+      const commitmentHash = computeCommitmentHash(sampleReport, saltHex);
 
-      console.log("\n[Phase 1: COMMIT — Blind Proof of Discovery (Galileo Anagram)]");
-      console.log(`  vaultId:        vault-preprod-01`);
-      console.log(`  reportDigest:   ${reportDigest}`);
+      console.log("\n[Phase 1: COMMIT — blake2b_256(report_digest || salt)]");
+      console.log(`  report_digest:  ${reportDigest} (only digest goes on-chain on reveal)`);
       console.log(`  salt (secret):  ${saltHex.slice(0, 16)}... (kept private by Hunter)`);
-      console.log(`  commitmentHash: ${commitmentHash}`);
+      console.log(`  commitment:     ${commitmentHash}`);
 
       console.log("\n[Phase 2: REVEAL — Cryptographic Verification]");
       const valid = verifyCommitment(sampleReport, saltHex, commitmentHash);
       const tampered = verifyCommitment(`${sampleReport} (edited)`, saltHex, commitmentHash);
       console.log(`  original report + salt matches commitment: ${valid}`);
       console.log(`  tampered report + salt rejected:           ${!tampered}`);
+
+      const collision = findBreakerCollision(2);
+      console.log("\n[Phase 3: BREAKER(prefix_bytes=2) — Live Collision Proof]");
+      console.log(
+        `  found in ${collision.attempts} tries | shared 2-byte prefix: 0x${collision.prefixHex}`,
+      );
       console.log("Demo complete.");
       break;
     }
 
     default:
-      console.log("First Light Hunter Agent (Commit-Reveal CLI)");
-      console.log("Commands:");
-      console.log("  demo                                        Run end-to-end commit-reveal demo");
-      console.log("  commit --vault <id> --report <text|@file>   Generate & stage blake2b_256 commit");
-      console.log("  reveal --commit-id <id>                     Verify commit & prepare reveal");
-      console.log("  verify --commit-id <id>                     Verify stored commit-reveal match");
-      console.log("  list                                        List staged hunter commits");
+      console.log("First Light Hunter Agent (Commit-Reveal + Breaker CLI)");
+      console.log("Commands: demo | commit | reveal | accept | claim | break | verify | list");
   }
 }
 

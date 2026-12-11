@@ -3,8 +3,11 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Clock,
+  Coins,
   ExternalLink,
   Eye,
+  Flame,
   Lock,
   PauseOctagon,
   Radio,
@@ -17,6 +20,7 @@ import {
 
 import {
   type BountyVault,
+  type BreakerCollisionResult,
   cardanoscanAddressUrl,
   cardanoscanPolicyUrl,
   cardanoscanTxUrl,
@@ -24,14 +28,20 @@ import {
   type CommitEntry,
   computeCommitmentHex,
   defaultChainConfig,
+  type EconomicSettingsState,
+  type EmergencyPauseState,
   fetchAddressUtxoCount,
   fetchPreprodTip,
-  type PauseState,
+  findBreakerCollisionBrowser,
+  formatCountdown,
+  formatHHMM,
+  isPauseWindowActive,
   type PreprodTip,
   randomSaltHex,
   shortenHex,
   STAGED_COMMITS,
-  STAGED_PAUSE_STATE,
+  STAGED_ECONOMIC_STATE,
+  STAGED_EMERGENCY_STATE,
   STAGED_VAULTS,
 } from "./lib/cardano";
 
@@ -45,17 +55,36 @@ export function App() {
 
   const [vaults, setVaults] = useState<BountyVault[]>(STAGED_VAULTS);
   const [commits] = useState<CommitEntry[]>(STAGED_COMMITS);
-  const [pauseState, setPauseState] = useState<PauseState>(STAGED_PAUSE_STATE);
+  const [emergencyState, setEmergencyState] =
+    useState<EmergencyPauseState>(STAGED_EMERGENCY_STATE);
+  const [economicState, setEconomicState] =
+    useState<EconomicSettingsState>(STAGED_ECONOMIC_STATE);
+
+  // Live clock for auto-expiring emergency pause window countdown
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const pauseActive = isPauseWindowActive(
+    emergencyState.pausedAt,
+    emergencyState.pauseUntil,
+    nowMs,
+    emergencyState.maxPauseMs,
+  );
+  const remainingPauseMs = Math.max(0, emergencyState.pauseUntil - nowMs);
 
   // Interactive Galileo Commit-Reveal Lab state
   const [labReport, setLabReport] = useState(
-    "CRITICAL: Unchecked datum reference allows duplicate bounty claim in vault withdrawal.",
+    "CRITICAL (Rover v1): rover.ak accepts any extra_signatories instead of state.commander.",
   );
   const [labSalt, setLabSalt] = useState(() => randomSaltHex(32));
+  const [breakerResult, setBreakerResult] = useState<BreakerCollisionResult | null>(null);
 
   const labCommitment = useMemo(() => {
     try {
-      return { ok: true as const, hash: computeCommitmentHex(labReport, labSalt) };
+      return { ok: true as const, ...computeCommitmentHex(labReport, labSalt) };
     } catch (err) {
       return {
         ok: false as const,
@@ -81,8 +110,8 @@ export function App() {
             rewardAda: Number(res.totalLovelace / 1_000_000n),
             minSeverity: "Critical",
             commitDeadline: "Active on Preprod",
-            revealWindowHours: 24,
-            status: pauseState.paused ? "PAUSED" : "OPEN",
+            revealWindowHours: 1,
+            status: pauseActive ? "PAUSED" : "OPEN",
             scriptAddress: config.vaultAddress.trim(),
             utxoRef: `${res.count} UTxO(s) locked`,
             txHash: res.latestTxHash ?? "",
@@ -94,16 +123,29 @@ export function App() {
         setVaults(STAGED_VAULTS);
       }
 
-      if (config.settingsAddress.trim() || config.settingsPolicy.trim()) {
-        const settingsRes = config.settingsAddress.trim()
-          ? await fetchAddressUtxoCount(config, config.settingsAddress)
+      if (config.emergencyAddress.trim() || config.emergencyPolicy.trim()) {
+        const emRes = config.emergencyAddress.trim()
+          ? await fetchAddressUtxoCount(config, config.emergencyAddress)
           : { count: 0, totalLovelace: 0n, latestTxHash: null };
-        setPauseState((prev) => ({
+        setEmergencyState((prev) => ({
           ...prev,
-          settingsAddress: config.settingsAddress.trim() || prev.settingsAddress,
-          settingsPolicyId: config.settingsPolicy.trim() || prev.settingsPolicyId,
-          settingsTxHash: settingsRes.latestTxHash,
-          source: settingsRes.count > 0 ? "preprod-live" : "awaiting-deploy",
+          settingsAddress: config.emergencyAddress.trim() || prev.settingsAddress,
+          settingsPolicyId: config.emergencyPolicy.trim() || prev.settingsPolicyId,
+          settingsTxHash: emRes.latestTxHash,
+          source: emRes.count > 0 ? "preprod-live" : prev.source,
+        }));
+      }
+
+      if (config.econAddress.trim() || config.econPolicy.trim()) {
+        const ecRes = config.econAddress.trim()
+          ? await fetchAddressUtxoCount(config, config.econAddress)
+          : { count: 0, totalLovelace: 0n, latestTxHash: null };
+        setEconomicState((prev) => ({
+          ...prev,
+          settingsAddress: config.econAddress.trim() || prev.settingsAddress,
+          settingsPolicyId: config.econPolicy.trim() || prev.settingsPolicyId,
+          settingsTxHash: ecRes.latestTxHash,
+          source: ecRes.count > 0 ? "preprod-live" : prev.source,
         }));
       }
     } catch (err) {
@@ -111,7 +153,7 @@ export function App() {
     } finally {
       setLoadingTip(false);
     }
-  }, [config, pauseState.paused]);
+  }, [config, pauseActive]);
 
   useEffect(() => {
     void refreshChain();
@@ -155,11 +197,11 @@ export function App() {
             First Light
           </h1>
           <p style={{ margin: "4px 0 0", color: "var(--text-muted)", fontSize: 14 }}>
-            Commit-reveal bug bounty vaults on Cardano eUTxO, gated by{" "}
+            Commit-reveal bug bounty vaults + Rover demo, governed by dual{" "}
             <span className="mono" style={{ color: "#e2e8f0" }}>
               ContractsLibrary::Settings
             </span>{" "}
-            emergency pause.
+            &amp; <span className="mono" style={{ color: "#fbbf24" }}>Breaker(2)</span>.
           </p>
         </div>
 
@@ -235,7 +277,7 @@ export function App() {
 
             <div>
               <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-                Vault Script Address (Preprod)
+                First Light Vault Address (Preprod)
               </label>
               <input
                 className="input mono"
@@ -247,27 +289,27 @@ export function App() {
 
             <div>
               <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-                Settings Script Address (Preprod)
+                Emergency Settings Address (Preprod)
               </label>
               <input
                 className="input mono"
                 placeholder="addr_test1w..."
-                value={config.settingsAddress}
-                onChange={(e) => setConfig((c) => ({ ...c, settingsAddress: e.target.value }))}
+                value={config.emergencyAddress}
+                onChange={(e) => setConfig((c) => ({ ...c, emergencyAddress: e.target.value }))}
               />
             </div>
           </div>
         </section>
       )}
 
-      {/* Emergency Pause Banner (ContractsLibrary Settings) */}
+      {/* Emergency Pause Banner (Rover · { paused_at, pause_until } window) */}
       <section
         className="panel"
         style={{
           padding: "16px 20px",
           marginBottom: 18,
-          borderColor: pauseState.paused
-            ? "rgba(244, 63, 94, 0.45)"
+          borderColor: pauseActive
+            ? "rgba(244, 63, 94, 0.55)"
             : "rgba(16, 185, 129, 0.3)",
           display: "flex",
           flexWrap: "wrap",
@@ -279,73 +321,149 @@ export function App() {
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div
             style={{
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               borderRadius: 10,
               display: "grid",
               placeItems: "center",
-              background: pauseState.paused ? "var(--rose-soft)" : "var(--emerald-soft)",
-              color: pauseState.paused ? "#fb7185" : "#34d399",
+              background: pauseActive ? "var(--rose-soft)" : "var(--emerald-soft)",
+              color: pauseActive ? "#fb7185" : "#34d399",
             }}
           >
-            {pauseState.paused ? <PauseOctagon size={20} /> : <CheckCircle2 size={20} />}
+            {pauseActive ? <PauseOctagon size={22} /> : <CheckCircle2 size={22} />}
           </div>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <strong style={{ fontSize: 14 }}>
-                Protocol Gate:{" "}
-                {pauseState.paused ? "EMERGENCY PAUSED (Reveals & Claims Locked)" : "ACTIVE"}
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <strong style={{ fontSize: 15 }}>
+                {pauseActive
+                  ? `Pausado hasta ${formatHHMM(emergencyState.pauseUntil)}`
+                  : "Rover Operational (Sin pausa de emergencia)"}
               </strong>
-              <span className="badge badge-amber">
-                pause_protocol = {String(pauseState.paused)}
-              </span>
-            </div>
-            <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 3 }}>
-              Controlled by <span className="mono">ContractsLibrary</span> Settings UTxO ·{" "}
-              <span className="mono">applyDelay: {pauseState.applyDelayMs} ms</span> ·{" "}
-              {pauseState.source === "preprod-live" ? (
-                <span style={{ color: "#34d399" }}>Live Preprod UTxO</span>
+              {pauseActive ? (
+                <span className="badge badge-rose mono">
+                  <Clock size={12} /> {formatCountdown(remainingPauseMs)}
+                </span>
               ) : (
-                <span>Awaiting on-chain Settings deploy (`just -f off-chain/Justfile settings-init`)</span>
+                <span className="badge badge-emerald mono">
+                  paused_at = 0 · pause_until = 0
+                </span>
               )}
+            </div>
+            <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 4 }}>
+              Emergency Settings (leída por <span className="mono">rover</span>) ·{" "}
+              <span className="mono">applyDelay: 0 ms</span> ·{" "}
+              <span className="mono">max_pause: 1 h</span> (auto-expira al vencer{" "}
+              <span className="mono">pause_until</span>)
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 12.5 }}>
-          {pauseState.settingsTxHash ? (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5 }}>
+          {pauseActive ? (
+            <button
+              className="btn"
+              onClick={() =>
+                setEmergencyState((prev) => ({
+                  ...prev,
+                  pausedAt: 0,
+                  pauseUntil: 0,
+                }))
+              }
+            >
+              Restaurar ventana
+            </button>
+          ) : (
+            <button
+              className="btn"
+              onClick={() => {
+                const start = Date.now();
+                setEmergencyState((prev) => ({
+                  ...prev,
+                  pausedAt: start,
+                  pauseUntil: start + 15 * 60_000,
+                  source: "simulated",
+                }));
+              }}
+            >
+              Simular pausa (15 min)
+            </button>
+          )}
+          {emergencyState.settingsTxHash ? (
             <a
               className="tx-link mono"
-              href={cardanoscanTxUrl(pauseState.settingsTxHash)}
+              href={cardanoscanTxUrl(emergencyState.settingsTxHash)}
               target="_blank"
               rel="noreferrer"
             >
-              Settings Tx <ExternalLink size={13} />
+              Emergency Tx <ExternalLink size={13} />
+            </a>
+          ) : config.emergencyPolicy.trim() ? (
+            <a
+              className="tx-link mono"
+              href={cardanoscanPolicyUrl(config.emergencyPolicy.trim())}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Policy {shortenHex(config.emergencyPolicy.trim())} <ExternalLink size={13} />
             </a>
           ) : null}
-          {config.settingsAddress.trim() ? (
-            <a
-              className="tx-link mono"
-              href={cardanoscanAddressUrl(config.settingsAddress.trim())}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {shortenHex(config.settingsAddress.trim())} <ExternalLink size={13} />
-            </a>
-          ) : config.settingsPolicy.trim() ? (
-            <a
-              className="tx-link mono"
-              href={cardanoscanPolicyUrl(config.settingsPolicy.trim())}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Policy {shortenHex(config.settingsPolicy.trim())} <ExternalLink size={13} />
-            </a>
-          ) : (
-            <span className="mono" style={{ color: "var(--text-muted)" }}>
-              preprod.cardanoscan.io ready
+        </div>
+      </section>
+
+      {/* Dual Settings Strip: Economic (Vault · 24h) vs Emergency (Rover · 0ms) */}
+      <section className="grid-2" style={{ marginBottom: 18 }}>
+        <div className="panel" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Coins size={16} color="#fbbf24" />
+              <strong style={{ fontSize: 14 }}>Economic Settings (Vault)</strong>
+            </div>
+            <span className="badge badge-amber mono">apply_delay = 24 h</span>
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "auto 1fr",
+              gap: "6px 14px",
+              fontSize: 12.5,
+              marginTop: 12,
+            }}
+          >
+            <span style={{ color: "var(--text-muted)" }}>Protocol Fee:</span>
+            <span className="mono">{economicState.feeBps} bps ({economicState.feeBps / 100}%)</span>
+            <span style={{ color: "var(--text-muted)" }}>Treasury:</span>
+            <span className="mono">{shortenHex(economicState.treasuryAddress, 14, 10)}</span>
+            <span style={{ color: "var(--text-muted)" }}>Consumer:</span>
+            <span className="mono">first_light.ak (Accept / Claim payouts)</span>
+          </div>
+        </div>
+
+        <div className="panel" style={{ padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <PauseOctagon size={16} color="#38bdf8" />
+              <strong style={{ fontSize: 14 }}>Emergency Settings (Rover)</strong>
+            </div>
+            <span className="badge badge-sky mono">apply_delay = 0 ms</span>
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "auto 1fr",
+              gap: "6px 14px",
+              fontSize: 12.5,
+              marginTop: 12,
+            }}
+          >
+            <span style={{ color: "var(--text-muted)" }}>Window:</span>
+            <span className="mono">
+              {`{ paused_at: ${emergencyState.pausedAt}, pause_until: ${emergencyState.pauseUntil} }`}
             </span>
-          )}
+            <span style={{ color: "var(--text-muted)" }}>Max Pause:</span>
+            <span className="mono">3,600,000 ms (1 hour cap enforced on-chain)</span>
+            <span style={{ color: "var(--text-muted)" }}>Consumer:</span>
+            <span className="mono">rover.ak + Breaker(prefix_bytes = 2)</span>
+          </div>
         </div>
       </section>
 
@@ -362,10 +480,10 @@ export function App() {
         </div>
 
         <div className="panel" style={{ padding: 16 }}>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Commit-Reveal Submissions</div>
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Commit-Reveal Reports</div>
           <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>{commits.length}</div>
           <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 4 }}>
-            Zero front-running leakage
+            Only digest revealed on-chain
           </div>
         </div>
 
@@ -380,12 +498,12 @@ export function App() {
         </div>
 
         <div className="panel" style={{ padding: 16 }}>
-          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Commitment Primitive</div>
-          <div className="mono" style={{ fontSize: 20, fontWeight: 600, marginTop: 9, color: "#fbbf24" }}>
-            blake2b_256
+          <div style={{ fontSize: 12, color: "var(--text-muted)" }}>Double-Hash Commit</div>
+          <div className="mono" style={{ fontSize: 17, fontWeight: 600, marginTop: 10, color: "#fbbf24" }}>
+            blake2b_256(digest ‖ salt)
           </div>
           <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 5 }}>
-            report_utf8 || 32-byte salt
+            digest = blake2b_256(report)
           </div>
         </div>
       </section>
@@ -406,7 +524,7 @@ export function App() {
             <strong style={{ fontSize: 15 }}>Bug Bounty Vaults (Preprod)</strong>
           </div>
           <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-            Each vault locks ADA rewards until a verified reveal or emergency pause
+            Each vault reads EconomicSettings; payouts split automatically to Hunter + Treasury
           </span>
         </div>
 
@@ -485,7 +603,7 @@ export function App() {
         </table>
       </section>
 
-      {/* Bottom 2-Column Section: Commits Feed + Interactive Galileo Commit-Reveal Lab */}
+      {/* Bottom 2-Column Section: Commits Feed + Interactive Galileo & Breaker Lab */}
       <div className="grid-2">
         {/* Commit-Reveal Feed */}
         <section className="panel" style={{ overflowX: "auto" }}>
@@ -499,7 +617,7 @@ export function App() {
             }}
           >
             <Lock size={16} color="#38bdf8" />
-            <strong style={{ fontSize: 15 }}>Commit-Reveal Activity</strong>
+            <strong style={{ fontSize: 15 }}>Commit-Reveal Ledger</strong>
           </div>
 
           <table>
@@ -507,7 +625,7 @@ export function App() {
               <tr>
                 <th>Commit</th>
                 <th>Phase</th>
-                <th>blake2b_256 Hash</th>
+                <th>Commitment / Digest</th>
                 <th>Preprod Tx</th>
               </tr>
             </thead>
@@ -518,22 +636,25 @@ export function App() {
                     <div className="mono" style={{ fontWeight: 600, fontSize: 12.5 }}>
                       {c.commitId}
                     </div>
-                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{c.vaultId}</div>
+                    <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>{c.programId}</div>
                   </td>
                   <td>
                     <span
                       className={`badge ${
-                        c.phase === "REVEALED" || c.phase === "PAID"
+                        c.phase === "ACCEPTED" || c.phase === "CLAIMED" || c.phase === "REVEALED"
                           ? "badge-emerald"
                           : "badge-sky"
                       }`}
                     >
-                      {c.phase === "REVEALED" ? <Eye size={11} /> : <Lock size={11} />}
+                      {c.phase === "COMMITTED" ? <Lock size={11} /> : <Eye size={11} />}
                       {c.phase}
                     </span>
                   </td>
-                  <td className="mono" style={{ fontSize: 12 }}>
-                    {shortenHex(c.commitmentHash, 10, 8)}
+                  <td className="mono" style={{ fontSize: 11.5 }}>
+                    <div>C: {shortenHex(c.commitmentHash, 8, 6)}</div>
+                    <div style={{ color: "var(--text-muted)" }}>
+                      D: {shortenHex(c.reportDigest, 8, 6)}
+                    </div>
                   </td>
                   <td className="mono" style={{ fontSize: 12 }}>
                     {c.commitTxHash ? (
@@ -567,27 +688,23 @@ export function App() {
           </table>
         </section>
 
-        {/* Interactive Galileo Commit-Reveal Lab */}
+        {/* Interactive Galileo Commit-Reveal + Live Breaker(2) Lab */}
         <section className="panel" style={{ padding: 18 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
             <Sparkles size={16} color="#fbbf24" />
-            <strong style={{ fontSize: 15 }}>Galileo Commit-Reveal Lab</strong>
+            <strong style={{ fontSize: 15 }}>Galileo Commit-Reveal &amp; Breaker(2) Lab</strong>
           </div>
-          <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
-            In 1610 Galileo published an anagram to prove discovery priority without leaking his
-            data. Test the exact on-chain <span className="mono">blake2b_256</span> commitment
-            computed by the Hunter Agent:
+          <p style={{ margin: "0 0 12px", fontSize: 12.5, color: "var(--text-muted)", lineHeight: 1.5 }}>
+            Only <span className="mono">report_digest</span> is written on-chain during reveal.
+            The commitment hashes <span className="mono">blake2b_256(report_digest ‖ salt)</span>:
           </p>
 
-          <label style={{ display: "block", fontSize: 12, color: "var(--text-muted)", marginBottom: 5 }}>
-            Vulnerability PoC Payload (kept private during Commit phase)
-          </label>
           <textarea
             className="input mono"
-            rows={3}
+            rows={2}
             value={labReport}
             onChange={(e) => setLabReport(e.target.value)}
-            style={{ resize: "vertical", marginBottom: 12 }}
+            style={{ resize: "vertical", marginBottom: 10 }}
           />
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 5 }}>
@@ -606,24 +723,46 @@ export function App() {
             className="input mono"
             value={labSalt}
             onChange={(e) => setLabSalt(e.target.value)}
-            style={{ marginBottom: 14 }}
+            style={{ marginBottom: 12 }}
           />
 
           <div
             style={{
-              padding: 12,
+              padding: 11,
               borderRadius: 10,
               background: "#070b13",
               border: "1px solid var(--border-amber)",
               marginBottom: 12,
+              fontSize: 12,
             }}
           >
-            <div style={{ fontSize: 11, color: "#fbbf24", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              On-Chain Commitment Hash (blake2b_256)
+            <div style={{ fontSize: 11, color: "#38bdf8", textTransform: "uppercase" }}>
+              1. report_digest = blake2b_256(report_utf8) (on-chain at Reveal)
             </div>
-            <div className="mono" style={{ fontSize: 12.5, wordBreak: "break-all", marginTop: 6 }}>
-              {labCommitment.ok ? labCommitment.hash : labCommitment.error}
+            <div className="mono" style={{ wordBreak: "break-all", margin: "4px 0 8px" }}>
+              {labCommitment.ok ? labCommitment.reportDigest : labCommitment.error}
             </div>
+            <div style={{ fontSize: 11, color: "#fbbf24", textTransform: "uppercase" }}>
+              2. commitment = blake2b_256(report_digest ‖ salt) (on-chain at Commit)
+            </div>
+            <div className="mono" style={{ wordBreak: "break-all", marginTop: 4 }}>
+              {labCommitment.ok ? labCommitment.commitment : labCommitment.error}
+            </div>
+          </div>
+
+          {/* Live Breaker(prefix_bytes = 2) collision finder */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 }}>
+            <button
+              className="btn"
+              onClick={() => setBreakerResult(findBreakerCollisionBrowser(2))}
+            >
+              <Flame size={14} color="#fb7185" /> Run Live Breaker (prefix_bytes = 2)
+            </button>
+            {breakerResult ? (
+              <span className="badge badge-rose mono">
+                Collision 0x{breakerResult.prefixHex} in {breakerResult.attempts} tries ({breakerResult.elapsedMs}ms)
+              </span>
+            ) : null}
           </div>
 
           <div
@@ -640,7 +779,7 @@ export function App() {
           >
             <Terminal size={14} color="#38bdf8" />
             <span className="mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              cd off-chain && npm run hunter -- commit --vault vault-preprod-01 --report &quot;...&quot;
+              cd off-chain && npm run deploy:preprod -- --dry-run
             </span>
           </div>
         </section>
