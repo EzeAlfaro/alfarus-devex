@@ -28,3 +28,8 @@ off-chain/.hunter-commits/
 # OS
 .DS_Store
 Thumbs.db
+
+# Yaci devnet runtime files (written by `just test-integration`)
+devnet/.yaci-devnet.log
+devnet/logs/
+devnet/yaci-cli.history
