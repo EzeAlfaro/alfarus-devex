@@ -8,4 +8,6 @@
 // "alfarus-devex-off-chain/node" subpath so they never reach a browser
 // bundle.
 export * from "./contract.js";
+export * from "./first-light.js";
+export * from "./hunter.js";
 export * from "./settings.js";

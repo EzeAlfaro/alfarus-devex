@@ -1,0 +1,31 @@
+# Frontend component (Vite + React + TypeScript) — First Light Dashboard (Preprod)
+# Part of alfarus-devex
+
+set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+
+[unix]
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+[windows]
+_install:
+    @if (-not (Test-Path node_modules)) { npm install --no-fund --no-audit --loglevel=error }
+
+# Launch the First Light Preprod dashboard (http://localhost:5173)
+dev: _install
+    npm run dev
+
+# Build production static bundle into dist/
+build: _install
+    npm run build
+
+test: _install
+    npx tsc -b
+
+[unix]
+clean:
+    @rm -rf node_modules dist
+
+[windows]
+clean:
+    @if (Test-Path node_modules) { Remove-Item -Recurse -Force node_modules }; if (Test-Path dist) { Remove-Item -Recurse -Force dist }

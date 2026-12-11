@@ -22,6 +22,8 @@ license.
 | [MeshJS](https://meshjs.dev) (`@meshsdk/core`) | Transaction building | Apache-2.0 |
 | [Yaci DevKit](https://devkit.yaci.xyz) (`@bloxbean/yaci-devkit`) | Local devnet for end-to-end tests | MIT |
 | [React](https://react.dev), [Vite](https://vite.dev) | Frontend | MIT |
+| [@noble/hashes](https://github.com/paulmillr/noble-hashes) | Browser/Node `blake2b_256` & `blake2b_224` commitments and Breaker search | MIT |
+| [lucide-react](https://lucide.dev) | Frontend UI icons | ISC |
 | Blockfrost / Koios | Preprod chain providers (external services, user-supplied key) | – |
 
 ## Deployed artifacts we compose with (no code copied)

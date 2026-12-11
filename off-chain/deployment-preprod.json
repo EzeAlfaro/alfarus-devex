@@ -1,0 +1,87 @@
+{
+  "network": "preprod",
+  "deployedAt": "2026-12-11T04:06:44.661Z",
+  "economicSettings": {
+    "deployment": {
+      "seedUtxo": {
+        "txHash": "8efaf24e67d5c7df178de0dc6b6c2b77bef446757e0a7f3be673999c8ebd1b0f",
+        "outputIndex": 0
+      },
+      "authKeyHash": "d573afd5f2e85e49e125027395f75699fcf36369224fa234d414121d",
+      "applyDelay": 86400000
+    },
+    "policyId": "eecad37d390992b5e29bcd372989dcafa6e57bf596026a05dc0ce748",
+    "tokenName": "73657474696e6773",
+    "address": "addr_test1wrhv45ma8yye9d0zn0xnw2vfmjh6detm7ktqy6s9msxwwjqx59yff",
+    "feeBps": 250,
+    "treasuryAddress": "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq",
+    "txHash": "6d0b732d9d91880017907b6a76fa17e1e6bfa96b810a200eedcc467dd38e860c"
+  },
+  "firstLight": {
+    "policyId": "9e785e49e930080be4b23b49ea4bac0e66eee3c80ff8a26655ded0c0",
+    "address": "addr_test1zz08shjfaycqszlykga5n6jt4s8xdmhreq8l3gnx2h0dpspwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hqjulmxa",
+    "stakeCredentialHash": "2e920d44eb093dc59a752565402b4d3c1c556839b8fc1e682c994c6e"
+  },
+  "breaker": {
+    "prefixBytes": 2,
+    "policyId": "725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba9707",
+    "address": "addr_test1wpe9ee6tqn82taymxg7ax65y4hjzss0ls3hyajc8ykafwpc3cdhw6",
+    "brokenUnit": "725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba970742524f4b454e"
+  },
+  "emergencySettings": {
+    "deployment": {
+      "seedUtxo": {
+        "txHash": "8efaf24e67d5c7df178de0dc6b6c2b77bef446757e0a7f3be673999c8ebd1b0f",
+        "outputIndex": 1
+      },
+      "authKeyHash": "d573afd5f2e85e49e125027395f75699fcf36369224fa234d414121d",
+      "applyDelay": 0
+    },
+    "policyId": "28798ba652f4aed02340760f86c2a2481c3418e133024d88710c86be",
+    "tokenName": "73657474696e6773",
+    "address": "addr_test1wq58nzax2t62a5prgpmqlpkz5fypcdqcuyesynvgwyxgd0scf0elz",
+    "txHash": "cdc6725ea2cf41672915a42c840f27e0f6d5e9ee1f53551b5220bfa1a1159bf7"
+  },
+  "rover": {
+    "version": 1,
+    "canaryPolicyId": "742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c",
+    "maxPauseMs": 3600000,
+    "scriptHash": "bee81e4dcee35ccb6e281cf0b29c0302ad21f1c8a87add2c5ed3a7cc",
+    "address": "addr_test1wzlws8jdem34ejmw9qw0pv5uqvp26g03ez584hfvtmf60nqq0uhqw",
+    "lockTxHash": "4813c500c87905cd35052b46e4c43a90077ec82931dda89b048c4f68aa2eed05"
+  },
+  "program": {
+    "programId": "37d578cd26b57d584de11b1e9902ceddd28da32f0e56c9d86f88468a",
+    "nftUnit": "9e785e49e930080be4b23b49ea4bac0e66eee3c80ff8a26655ded0c05037d578cd26b57d584de11b1e9902ceddd28da32f0e56c9d86f88468a",
+    "bountyLovelace": "20000000",
+    "createTxHash": "dabe0183b8885f27290966637a0fd710571dad711c81716792d96f64acadb4aa"
+  },
+  "giftCard": {
+    "settingsDeployment": {
+      "seedUtxo": {
+        "txHash": "dabe0183b8885f27290966637a0fd710571dad711c81716792d96f64acadb4aa",
+        "outputIndex": 1
+      },
+      "authKeyHash": "d573afd5f2e85e49e125027395f75699fcf36369224fa234d414121d",
+      "applyDelay": 0
+    },
+    "settingsPolicyId": "5510291ce9f5f26a5e1695c1664be3e3cdd3f535ad125daa4a129f88",
+    "settingsAddress": "addr_test1wp23q2gua86ly6j7z62uzejtu03um5l4xkk3yhd2fgfflzqd65220",
+    "settingsTxHash": "7df622ae41067b6aeff167682e3ee4816d38ea2af15b033888f3ae75dfa04fc6",
+    "giftCardCreateTxHash": "bf7a0d05707568337176102ad7e9dfe4f5e6deb348a4ebe46362c2362ed19a53",
+    "programId": "3ff369b0976bfcb9fd25283d5e4c986549fb4e8ac73c45869af40f8e",
+    "programCreateTxHash": "15a7a823356b4adddf2d4007e25cbc3f8eb960fb8df32943840b6572f41c42bb"
+  },
+  "demoTxs": {
+    "commitTxHash": "806c2c65bbea842c64187b1fb3ca37cb45499ec60aa48d30a12f2b101db831e3",
+    "revealTxHash": "846f61f1661064a627fe019dec8e767468e31ea3317925cbfd18940f0c0a8dca",
+    "pauseProposeTxHash": "7ccfdc9aed1c218f6b508f8fad320809d39657dca82ee4f96ed0e8b70ca9a135",
+    "pauseApplyTxHash": "3c6789527febfbac074e3877ec53eb25eaa8dd5c7c1cd6a5a95e5e0f45cb2c06",
+    "acceptTxHash": "9b9edb4032627bc39cd3121bc16f1473e32d9cd6282162d082a53537e3c36fd7",
+    "brokenTxHash": "e14301f8f00518aa8bdbf1578e9504268d1f26376289ef669716573e5e9a1b29",
+    "giftCardCommitTxHash": "c24a9b880e6fda05e2d25f4fb1af8206c50be87fa58a70ea63fe5568e9485bb8",
+    "giftCardPauseTxHash": "1101e0593802037cf4e5aa353f099c1fde5cbb402e931528df19d9c2f72911d0",
+    "giftCardUnpauseTxHash": "1fb3b97add1807399ebd616808e7ff258a701e9c17d01464048f4c6779e8b8b5",
+    "giftCardRedeemTxHash": "80acfaec3d47ca36ee16c7122604ff7301afb898384420b88ee06354611bb0d1"
+  }
+}
