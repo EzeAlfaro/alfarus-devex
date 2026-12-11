@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>First Light — Cardano DevX Hackathon 2026 Pitch</title>
+    <style>
+      @page {
+        size: 13.33in 7.5in;
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Inter, -apple-system, sans-serif;
+        background: #060911;
+        color: #f1f5f9;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .slide {
+        width: 13.33in;
+        height: 7.5in;
+        padding: 0.65in 0.78in;
+        page-break-after: always;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background:
+          radial-gradient(circle at 82% 18%, rgba(245, 158, 11, 0.14), transparent 40%),
+          radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.1), transparent 36%),
+          #060911;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+      }
+      .tag {
+        display: inline-block;
+        padding: 5px 14px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        background: rgba(245, 158, 11, 0.14);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.35);
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 68px;
+        line-height: 1.04;
+        margin: 18px 0 14px;
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 42px;
+        margin: 10px 0 16px;
+        color: #f8fafc;
+      }
+      p.lead {
+        font-size: 21px;
+        line-height: 1.5;
+        color: #cbd5e1;
+        max-width: 9.2in;
+      }
+      .quote-box {
+        background: rgba(12, 18, 32, 0.9);
+        border-left: 4px solid #f59e0b;
+        border-radius: 10px;
+        padding: 20px 26px;
+        margin: 14px 0;
+      }
+      .mono {
+        font-family: "Cascadia Code", Consolas, monospace;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 22px;
+        margin-top: 14px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-top: 14px;
+      }
+      .card {
+        background: #0c1220;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 14px;
+        padding: 22px 24px;
+      }
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 20px;
+        color: #fbbf24;
+      }
+      .card p,
+      .card li {
+        font-size: 15.5px;
+        line-height: 1.55;
+        color: #cbd5e1;
+      }
+      .footer {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12.5px;
+        color: #64748b;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        padding-top: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Slide 1: Cover & Galileo Anagram -->
+    <section class="slide">
+      <div>
+        <span class="tag">Cardano DevX Hackathon 2026 · Team Alfarus</span>
+        <h1>First Light</h1>
+        <p class="lead">
+          On-chain <strong>Commit-Reveal Bug Bounty Vaults</strong> on Cardano Preprod,
+          gated by <span class="mono" style="color: #fbbf24">ContractsLibrary::Settings</span>
+          emergency pause.
+        </p>
+      </div>
+
+      <div class="quote-box">
+        <div style="font-size: 13px; color: #fbbf24; font-weight: 700; letter-spacing: 0.06em">
+          1610 · HISTORY'S FIRST COMMIT-REVEAL SCHEME (GALILEO GALILEI)
+        </div>
+        <div class="mono" style="font-size: 17px; margin: 10px 0 6px; color: #e2e8f0">
+          COMMIT: &quot;Haec immatura a me iam frustra leguntur o.y.&quot;
+        </div>
+        <div class="mono" style="font-size: 17px; color: #34d399">
+          REVEAL: &quot;Cynthiae figuras aemulatur mater amorum&quot; (Venus has phases)
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>github.com/EzeAlfaro/alfarus-devex</span>
+        <span>Cardano Preprod · Aiken + MeshJS + ContractsLibrary</span>
+      </div>
+    </section>
+
+    <!-- Slide 2: Problem & Solution -->
+    <section class="slide">
+      <div>
+        <span class="tag">The Problem &amp; eUTxO Solution</span>
+        <h2>Why Bug Bounties Break Without Commit-Reveal</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Traditional Bug Bounties Fail</h3>
+          <ul>
+            <li><strong>Mempool Front-Running:</strong> Public exploit submissions can be copied or exploited before payout.</li>
+            <li><strong>Trust Asymmetry:</strong> Off-chain disclosures force researchers to trust protocols won't silently patch and deny credit.</li>
+            <li><strong>Slow Containment:</strong> Protocols lack a deterministic on-chain kill-switch during active zero-day windows.</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color: rgba(245, 158, 11, 0.45)">
+          <h3>First Light on Cardano eUTxO</h3>
+          <ul>
+            <li><strong>Bounty Vault UTxOs:</strong> Lock ADA rewards with explicit commit and reveal deadlines.</li>
+            <li><strong>Blind <span class="mono">blake2b_256</span> Commit:</strong> Hunter Agent hashes <span class="mono">report_utf8 || salt_32b</span> on-chain—zero exploit leakage.</li>
+            <li><strong>Emergency Pause Gate:</strong> <span class="mono">ContractsLibrary::Settings</span> reference input enforces <span class="mono">pause_protocol</span> across vaults.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>First Light · Team Alfarus</span>
+        <span>Slide 2 / 4</span>
+      </div>
+    </section>
+
+    <!-- Slide 3: Architecture & Live Components -->
+    <section class="slide">
+      <div>
+        <span class="tag">Architecture · Parallelized Stack</span>
+        <h2>End-to-End Cardano Preprod Workflow</h2>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. On-Chain (Aiken)</h3>
+          <p>
+            CIP-57 blueprint (<span class="mono">plutus.json</span>) enforces vault locking,
+            <span class="mono">blake2b_256</span> commit-reveal verification, and reads
+            <span class="mono">Settings</span> via reference input.
+          </p>
+        </div>
+        <div class="card">
+          <h3>2. Hunter Agent CLI</h3>
+          <p>
+            Autonomous TypeScript agent (<span class="mono">npm run hunter</span>) generates
+            32-byte salts, computes deterministic <span class="mono">blake2b_256</span> commits,
+            and builds Preprod transactions via Blockfrost or keyless Koios.
+          </p>
+        </div>
+        <div class="card">
+          <h3>3. Preprod Observatory UI</h3>
+          <p>
+            Live Vite + React dashboard (<span class="mono">just frontend</span>) displaying
+            Preprod tip telemetry, Vault UTxOs, Commit-Reveal status, Emergency Pause state, and
+            <strong>Cardanoscan Preprod</strong> tx links.
+          </p>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>First Light · Team Alfarus</span>
+        <span>Slide 3 / 4</span>
+      </div>
+    </section>
+
+    <!-- Slide 4: DevEx Feedback & Next Steps -->
+    <section class="slide">
+      <div>
+        <span class="tag">DevEx Feedback &amp; Mainnet Path</span>
+        <h2>Stress-Testing <span class="mono">cardano-init</span> &amp; Shipping Improvements</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Concrete DevEx Wins Delivered</h3>
+          <ul>
+            <li>Switched default network from <span class="mono">preview</span> to <strong><span class="mono">preprod</span></strong> + added root <span class="mono">.env.example</span>.</li>
+            <li>Replaced Demeter-only lock-in with <strong>Blockfrost</strong> + keyless <strong>Koios</strong> support in MeshJS.</li>
+            <li>Added a full Vite + React <span class="mono">frontend/</span> scaffold runnable via <span class="mono">just frontend</span>.</li>
+            <li>Documented Windows shell &amp; toolchain friction in <span class="mono">DEVEX-FEEDBACK.md</span>.</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color: rgba(16, 185, 129, 0.4)">
+          <h3 style="color: #34d399">Road to Mainnet</h3>
+          <ul>
+            <li>Multi-protocol Bounty Vault factory with configurable severity tiers.</li>
+            <li>Autonomous AI auditor integration paying &amp; claiming bounties natively on Cardano.</li>
+            <li>Production deployment on Cardano Mainnet backed by audited <span class="mono">ContractsLibrary</span> primitives.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer">
+        <span>github.com/EzeAlfaro/alfarus-devex · Team Alfarus</span>
+        <span>Slide 4 / 4</span>
+      </div>
+    </section>
+  </body>
+</html>

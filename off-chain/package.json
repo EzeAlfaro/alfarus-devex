@@ -30,12 +30,14 @@
     "typecheck": "tsc --noEmit",
     "prestart": "npm run bundle-blueprint",
     "start": "tsx src/cli.ts",
+    "hunter": "tsx src/hunter-agent.ts",
     "pretest": "npm run bundle-blueprint",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "@contracts-library/meshjs": "0.2.0",
     "@meshsdk/core": "2.0.1",
+    "@noble/hashes": "^1.8.2",
     "dotenv": "^16.4.0"
   },
   "devDependencies": {

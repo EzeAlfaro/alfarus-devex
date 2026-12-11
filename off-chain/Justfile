@@ -30,6 +30,10 @@ test: _install
 dev: _install
     npm run start
 
+# Run the First Light Hunter Agent (commit | reveal | verify | demo).
+hunter *args: _install
+    npx tsx src/hunter-agent.ts {{args}}
+
 # Launch the Settings instance (pause_protocol = false), owned by your wallet's
 # key, and save it to settings.json. Gift cards are bound to it. <delay> is the
 # minimum ms between proposing a change and applying it.
