@@ -11,7 +11,7 @@ milliseconds. `Option`: `Some(x) = Constr 0 [x]`, `None = Constr 1 []`.
 |---|---|---|
 | `first_light.first_light.{mint,spend}` | `econ_policy`, `econ_name` | One hash = script address = policy of program NFTs and report tokens. |
 | `breaker.breaker.{mint,spend}` | `prefix_bytes` | Demo: `2` (a collision is found in a few hundred tries). |
-| `rover.rover.spend` | `version`, `emergency_policy`, `emergency_name`, `breaker_policy`, `max_pause` | Demo: `version = 1` (seeded bug), `max_pause = 3_600_000`. |
+| `rover.rover.spend` | `version`, `emergency_policy`, `emergency_name`, `breaker_policy`, `canary_policy`, `max_pause` | Demo: `version = 1` (seeded bug), `max_pause = 3_600_000`, `canary_policy` = cardanobikes' real v2 quantum canary on preprod: `742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c` (UTxO `1b057c27…#0`, see their README). |
 
 ## Names
 
@@ -81,7 +81,7 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 | Request close | program (`RequestClose`) | – | – | program, `closing_from = Some(lower_bound)` | sponsor |
 | Close | program (`Close`) | – | `-1 P‖id` (`BurnProgram`) | anywhere | lower bound ≥ `closing_from + reveal_window + 2 × response_window`; sponsor |
 | Break | funds | – | `+1 BROKEN` (`Proof`) | BROKEN locked at breaker address | – |
-| Move rover | rover (`Move`) | emergency Settings (+ BROKEN if any) | – | rover, same value, moved datum | finite validity range; a signer |
+| Move rover | rover (`Move`) | emergency Settings, the canary UTxO (+ BROKEN if any) | – | rover, same value, moved datum | finite validity range; a signer |
 
 `payout = tiers[severity] × share_bps / 10000`, `fee = payout × fee_bps / 10000`.
 
@@ -91,5 +91,5 @@ Move  (rover spend)  = Constr 0 [dx, dy]
 2. `first_light(econ_policy, econ_name)`.
 3. `breaker(2)`.
 4. Emergency Settings (`apply_delay = 0`, auth = guardians) with the unpaused value.
-5. `rover(1, emergency_policy, emergency_name, breaker_policy, 3_600_000)`, then lock the rover UTxO.
+5. `rover(1, emergency_policy, emergency_name, breaker_policy, canary_policy, 3_600_000)`, then lock the rover UTxO.
 6. Create a program for the rover with a bounty.

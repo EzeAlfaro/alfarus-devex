@@ -1,7 +1,7 @@
 //// Rover: the demo protocol First Light protects (spec/first-light.md §5.d).
 //// A rover on Mars moves one cell per command. Every move is refused while
 //// the guardians' pause window is active (emergency Settings) or a BROKEN
-//// token exists. `version = 1` ships a realistic, seeded bug: it only checks
+//// token exists, or an external canary (e.g. a quantum canary) has died. `version = 1` ships a realistic, seeded bug: it only checks
 //// that *someone* signed, not that the commander did. `version = 2` fixes it.
 
 use aiken/collection/list
@@ -33,6 +33,7 @@ validator rover(
   emergency_policy: PolicyId,
   emergency_name: AssetName,
   breaker_policy: PolicyId,
+  canary_policy: PolicyId,
   max_pause: Int,
 ) {
   spend(
@@ -64,6 +65,7 @@ validator rover(
         max_pause,
       ),
       !guards.broken(tx, breaker_policy),
+      guards.canary_alive(tx, canary_policy),
       authorized,
       step_ok(dx),
       step_ok(dy),
@@ -87,6 +89,9 @@ const em_policy: ByteArray =
 
 const br_policy: ByteArray =
   #"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+const canary_policy_t: ByteArray =
+  #"cacacacacacacacacacacacacacacacacacacacacacacacacacacaca"
 
 const commander_key: ByteArray =
   #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
@@ -134,6 +139,19 @@ fn broken_ref() -> transaction.Input {
   }
 }
 
+fn canary_ref() -> transaction.Input {
+  transaction.Input {
+    output_reference: OutputReference(#"cc", 0),
+    output: transaction.Output {
+      address: address.from_script(canary_policy_t),
+      value: assets.from_lovelace(10_000_000)
+        |> assets.add(canary_policy_t, "canary", 1),
+      datum: transaction.NoDatum,
+      reference_script: None,
+    },
+  }
+}
+
 fn no_pause() -> PauseWindow {
   PauseWindow { paused_at: 0, pause_until: 0 }
 }
@@ -153,9 +171,9 @@ fn move_tx(
       },
     ],
     reference_inputs: if is_broken {
-      [emergency_ref(window), broken_ref()]
+      [emergency_ref(window), broken_ref(), canary_ref()]
     } else {
-      [emergency_ref(window)]
+      [emergency_ref(window), canary_ref()]
     },
     outputs: [rover_out(to_x, 0)],
     extra_signatories: [signer],
@@ -169,6 +187,7 @@ fn drive(version: Int, tx: Transaction, dx: Int) -> Bool {
     em_policy,
     "settings",
     br_policy,
+    canary_policy_t,
     max_pause,
     Some(RoverState { x: 0, y: 0, commander: commander_key }),
     Move { dx, dy: 0 },
@@ -214,4 +233,15 @@ test teleport_fails() fail {
 
 test datum_must_match_the_move() fail {
   drive(2, move_tx(commander_key, no_pause(), False, 1), -1)
+}
+
+test dead_canary_freezes_rover() fail {
+  // The canary was claimed (cryptography broken): its UTxO is gone, so the
+  // move can't show it and the rover stops.
+  let tx = move_tx(commander_key, no_pause(), False, 1)
+  drive(
+    2,
+    Transaction { ..tx, reference_inputs: [emergency_ref(no_pause())] },
+    1,
+  )
 }

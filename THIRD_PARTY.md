@@ -24,6 +24,12 @@ license.
 | [React](https://react.dev), [Vite](https://vite.dev) | Frontend | MIT |
 | Blockfrost / Koios | Preprod chain providers (external services, user-supplied key) | – |
 
+## Deployed artifacts we compose with (no code copied)
+
+| Artifact | How we use it |
+|----------|---------------|
+| [cardanobikes/cardano-quantum-canary](https://github.com/cardanobikes/cardano-quantum-canary) real v2 canary on preprod (policy `742cfbac…145c`) | The rover requires it as a reference input, so a quantum break freezes the rover. We only read their on-chain UTxO. |
+
 ## Our work
 
 Everything listed under "Scope" in [`LICENSE`](LICENSE): the First Light
