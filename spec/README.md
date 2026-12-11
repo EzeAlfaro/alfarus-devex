@@ -21,5 +21,7 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`first-light.md`](first-light.md): First Light, on-chain priority for
+  discoveries (bug bounties with commit-reveal, emergency pause, proof-of-break).
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
   generated project. Replace it with your own protocol's spec.

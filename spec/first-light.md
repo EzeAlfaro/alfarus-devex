@@ -1,0 +1,199 @@
+# First Light — on-chain priority for discoveries
+
+> "smaismrmilmepoetaleumibunenugttauiras" — Galileo, 1610. He published an
+> anagram to prove he had seen something first without revealing it. First
+> Light does the same on Cardano: seal a finding now, prove priority, get paid
+> automatically once it is verified.
+
+## 1. Overview
+
+First Light is a bug-bounty protocol (and, more generally, a registry of
+priority for any discovery) built on `cardano-init` and the
+contracts-library:
+
+1. A **sponsor** (a protocol team, a science fund) opens a **program**: a vault
+   that holds the bounty and the rules (deposit, deadlines, payout tiers).
+2. A **hunter** (a person or an AI agent) **commits** a finding: only
+   `blake2b_256(report_digest ‖ salt)` goes on-chain, with a spam deposit.
+   Priority is fixed by the commit's slot; the exploit stays private.
+3. If the finding is critical, the **guardians** (an M-of-N smart wallet)
+   **pause** the protected protocol through an *emergency* Settings instance.
+   The pause **expires by itself**.
+4. The hunter **reveals** `(report_digest, salt)`; the contract checks it
+   against the commitment.
+5. The **committee** accepts (pays the hunter, the protocol fee, and returns
+   the deposit) or rejects (the deposit is slashed into the vault). If the
+   committee stays silent past its deadline, the hunter can claim the lowest
+   tier on their own.
+
+A second, guardian-free path exists for findings that are **mathematical
+proofs**: anyone who presents a hash collision for the configured hash mints a
+`BROKEN` token, which is locked forever and freezes the protected protocol.
+
+## 2. Actors
+
+| Actor     | Role |
+|-----------|------|
+| Sponsor   | Opens and funds a program. Can request closing; closes after a notice period. |
+| Hunter    | Commits, reveals, gets paid. Identified by a verification key hash. Can be an AI agent. |
+| Committee | Judges revealed reports (`Accept` / `Reject`). Any `Credential`: a key or an M-of-N smart wallet. |
+| Guardians | `propose_auth` / `apply_auth` of the **emergency** Settings: write the pause window. |
+| Governor  | `propose_auth` / `apply_auth` of the **economic** Settings (fee, treasury), with a long `apply_delay`. |
+| Anyone    | Tops up programs, expires stale commits, submits collision proofs. |
+
+## 3. Assets
+
+- **Program NFT**: one-shot token (policy `program_nft`, seed UTxO) that
+  identifies a program vault. Its asset name is the program id.
+- **Report token**: minted by `report_token` on every valid commit, burned when
+  the report settles. It authenticates report UTxOs (a UTxO at the report
+  address without it is ignored).
+- **BROKEN token**: minted by `breaker` only against a valid collision proof
+  and locked forever at the `breaker` address.
+- **Settings NFTs**: one per Settings instance (contracts-library
+  `settings_typed`): `emergency` and `economic`.
+
+## 4. Settings (contracts-library, composed)
+
+Two independent instances, because the two kinds of change need opposite
+timing:
+
+| Instance  | `current` value | `apply_delay` | Auth |
+|-----------|-----------------|---------------|------|
+| emergency | `EmergencySettings { window: PauseWindow { paused_at, pause_until } }` | 0 (emergencies cannot wait) | guardians (M-of-N smart wallet) |
+| economic  | `EconomicSettings { econ: Economics { fee_bps, treasury } }` | ≥ 24 h (nobody changes fees overnight) | governor |
+
+Both values are single-field records, the shape `settings_typed` requires.
+
+**Pause semantics** (enforced by every consumer, not by Settings):
+the protocol is paused at time `t` iff
+`paused_at ≤ t < pause_until` **and** `pause_until − paused_at ≤ max_pause`,
+where `max_pause` is a consumer parameter. A window longer than `max_pause` is
+ignored, so a malicious or compromised guardian quorum cannot freeze the
+protocol forever: renewing requires writing a new window, which is public and
+attributable on-chain. "Now" is the transaction validity interval: a consumer
+treats the protocol as paused if **any** instant of the interval may fall in
+the window (it requires a finite upper bound when `t < pause_until` matters).
+
+## 5. Validators
+
+### 5.a `program_nft` (mint) and `program` (spend)
+
+Parameters (`program`): `report_policy`, economic Settings NFT
+(`econ_policy`, `econ_name`).
+
+Datum `ProgramDatum`:
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `sponsor` | `Credential` | Can request closing and close. |
+| `committee` | `Credential` | Judges reports. |
+| `min_deposit` | `Int` | Minimum spam deposit (lovelace). |
+| `reveal_window` | `Int` | ms after the commit to reveal. |
+| `response_window` | `Int` | ms after the reveal for the committee to judge. |
+| `tiers` | `List<Int>` | Payout per severity, ascending (lovelace). |
+| `closing_from` | `Option<Int>` | Set by `RequestClose`; `Close` is allowed only after `closing_from + reveal_window + response_window`. |
+
+Redeemers: `TopUp`, `Settle`, `RequestClose`, `Close`.
+
+- `TopUp`: the continuing output keeps the NFT and datum, and its lovelace
+  only grows.
+- `Settle`: exactly one report token is burned in the transaction (so the
+  report validator ran and checked every amount). The program output keeps the
+  NFT and datum.
+- `RequestClose`: signed by `sponsor`; only `closing_from` changes (set to the
+  validity lower bound).
+- `Close`: signed by `sponsor`, after the notice period; burns the NFT.
+
+### 5.b `report_token` (mint) and `report` (spend)
+
+Datum `ReportDatum`:
+
+| Field | Type | Meaning |
+|-------|------|---------|
+| `program_id` | `AssetName` | Program NFT asset name. |
+| `hunter` | `VerificationKeyHash` | Who gets paid; must sign reveals. |
+| `commitment` | `ByteArray` | `blake2b_256(report_digest ‖ salt)`. |
+| `severity_claim` | `Int` | Index into `tiers`, informative. |
+| `committed_at` | `Int` | Validity lower bound of the commit tx. |
+| `reveal` | `Option<Reveal>` | `Reveal { report_digest, revealed_at }` once revealed. |
+
+**Commit** (`report_token` mint, `+1`): the program is a reference input
+(found by its NFT, and not closing); exactly one report output at the report
+address holds the token, a well-formed datum with `reveal = None`,
+`committed_at` equal to the validity lower bound, and at least `min_deposit`
+lovelace; the hunter signs.
+
+Spend redeemers:
+
+| Redeemer | Who | When | Effect |
+|----------|-----|------|--------|
+| `Reveal { report_digest, salt }` | hunter signs | before `committed_at + reveal_window` | `blake2b_256(report_digest ‖ salt) == commitment`; continuing output identical except `reveal = Some(..)` with `revealed_at` = lower bound. |
+| `Accept { severity, share_bps }` | committee | revealed | Hunter receives `tiers[severity] × share_bps / 10000` plus the deposit; treasury receives `payout × fee_bps / 10000` (economic Settings); the program output keeps NFT and datum and loses at most `payout + fee`; the report token is burned. |
+| `Reject` | committee | revealed | Deposit goes to the program output (slashed into the bounty); token burned. |
+| `Expire` | anyone | not revealed after the deadline | Same as `Reject`. |
+| `Claim` | hunter signs | revealed, committee silent past `revealed_at + response_window` | As `Accept` with `severity = 0`, `share_bps = 10000`. |
+
+`share_bps` lets the committee split one bug between co-discoverers or pay a
+duplicate a fraction: the basis of multi-agent **missions**.
+
+### 5.c `breaker` (mint + spend): proof-of-break pause
+
+Parameter: `prefix_bytes` (how many leading bytes of `blake2b_256` must
+collide). Mint `+1 BROKEN` iff the redeemer carries `(a, b)` with `a ≠ b` and
+`take(blake2b_256(a), n) == take(blake2b_256(b), n)`, and the token is sent to
+the `breaker` address. The spend handler always fails, so the token can never
+move: its presence as a reference input is a permanent, verifiable fact.
+No guardian, no committee, no DDoS: without a valid proof nothing happens.
+
+Production would use the full digest (a real break). The demo uses a short
+prefix so a collision can be found live.
+
+### 5.d `rover` (spend): the protected demo protocol
+
+A rover on Mars takes commands from a UTxO. Datum `{ x, y, commander }`,
+redeemer `Move { dx, dy }`. Every move requires: not paused (emergency
+Settings, §4) and no `BROKEN` token among reference inputs. Version 1 has a
+**seeded bug**: it never checks the commander's signature. Version 2 fixes it.
+
+## 6. Invariants
+
+1. A bounty is paid only for a commitment that existed **before** the reveal,
+   and only to the hunter in its datum.
+2. Exactly one report settles per transaction (no double satisfaction).
+3. The program vault can only lose `payout + fee` per settlement, and only
+   when a report token is burned.
+4. The sponsor cannot withdraw while a report could still be revealed or
+   judged (notice period).
+5. A pause never lasts longer than `max_pause` per write, and every write is
+   public.
+6. `BROKEN` exists only if someone produced a collision.
+
+## 7. Threat model
+
+| Threat | Mitigation |
+|--------|------------|
+| **Spam/DDoS of commits** to drown the committee or force pauses | A commit never pauses anything; pausing needs the guardian quorum. Each commit costs `min_deposit` plus fees and is slashed if not revealed or rejected. |
+| Front-running a finding | Only a salted hash is public until reveal. |
+| Copying a revealed report into a new commit | The original commit's slot is earlier; the committee pays priority (and `share_bps` handles honest duplicates). |
+| Committee never answers | `Claim` after `response_window` pays the lowest tier. |
+| Sponsor rug-pulls the bounty | `RequestClose` → notice period → `Close`. |
+| Malicious guardians freeze the protocol | `max_pause` caps each window; writes are public; renewals are visible. |
+| Fake report UTxO without a token | Ignored; settlement requires burning a report token. |
+| Wrong/missing datum strands funds | Commits are validated at mint time by `report_token`. |
+| Fee changed overnight | Economic Settings has a long `apply_delay`. |
+
+## 8. Revenue (protocol level)
+
+- **Protocol fee** on every payout, read from the economic Settings, paid to
+  the treasury in the same transaction.
+- **Staking**: program vault addresses carry a staking credential; idle bounty
+  ADA earns delegation rewards without touching principal (shared with the
+  sponsor, off-chain policy).
+- Slashed deposits strengthen the bounty.
+
+## 9. Out of scope (hackathon)
+
+Encrypted delivery of the report to the committee (off-chain, as Hats Finance
+does), reputation, and listening to external canaries (e.g. a quantum canary
+token as one more pause trigger) are roadmap items.
