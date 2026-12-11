@@ -48,8 +48,8 @@ Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPR
 | Component | Policy ID / script hash | Address |
 |-----------|-------------------------|---------|
 | First Light (`first_light.{mint,spend}`) | `a5d409c8f527110c7802424842374cac720b47f1ae19e874f2a87a79` | `addr_test1zzjagzwg75n3zrrcqfpyss3hfjk8yz687xhpn6r5725857fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0dq4h9` |
-| Breaker (`breaker`, `prefix_bytes = 2`) | `725ce74b04cea5f49b323dd36a84ade42841ff846e4ecb0725ba9707` | `addr_test1wpe9ee6tqn82taymxg7ax65y4hjzss0ls3hyajc8ykafwpc3cdhw6` |
-| Rover v1 (`rover`, demo protocol) | `f19821752603738ebc45297c96ff0acaa0c123bcba75ea7a45e17275` | `addr_test1wrcesgt4ycph8r4ug55he9hlpt92psfrhja8t6n6ghshyagaannal` |
+| Breaker (`breaker`, `prefix_bytes = 2`, token `ALIVE`) | `e8c620562acd331d61132e7c18a9d3e97af06d1c6b263a9adf274806` | `addr_test1wr5vvgzk9txnx8tpzvh8cx9f605h4urdr34jvw56mun5spshqldel` |
+| Rover v1 (`rover`, demo protocol) | `b6932341160fe024686bee4d6f1766a3caa10c407803f2712621aba3` | `addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr` |
 | Economic Settings (`apply_delay` 24 h, fee 2.5 %) | `224410065030b0a51b369f64cad1a9186c780b504a98f3282d92cec1` | `addr_test1wq3ygyqx2qctpfgmx60kfjk34yvxc7qt2p9f3ueg9kfvasgndhgpf` |
 | Emergency Settings (`apply_delay` 0) | `05ad005fc351ed9fddb45becd42ab573276098786abd9a0d25954123` | `addr_test1wqz66qzlcdg7m87ak3d7e4p2k4ejwcyc0p4tmxsdyk25zgcupadct` |
 | Gift card Settings (template, unmodified) | `96c31ae1dbe536d6632f7939e75557301f234d232ab958366c7f5aa3` | `addr_test1wztvxxhpm0jnd4nr9aunne642ucp7g6dyv4tjkpkd3l44gc6tqw7j` |
@@ -63,7 +63,10 @@ Demo on chain, step by step (preprod):
 | Reveal | [`900e4613…356f89`](https://preprod.cardanoscan.io/transaction/900e46133e61527b059c04377d737522323d2d857044ffbce24082b562356f89) |
 | Guardian pause (propose / apply) | [`3756b3bd…d06902`](https://preprod.cardanoscan.io/transaction/3756b3bde84d3b1969ac71b60a7495b3f86278be4bf55b15151259f761d06902) / [`3acb7b33…9a0266`](https://preprod.cardanoscan.io/transaction/3acb7b3373adcb00ba86f61cd806dd26133fc12ef5fb8fd5fa72869d699a0266) |
 | Accept: hunter and treasury paid | [`bf7ffb92…da3359`](https://preprod.cardanoscan.io/transaction/bf7ffb9248a39f6da8d3f113806518160fda245c434e22d9613a2a9305da3359) |
-| `BROKEN` minted from a collision proof | [`8f8e1508…9dcdad`](https://preprod.cardanoscan.io/transaction/8f8e15082cdd08e00fa1d817c54819837904c41b0252a2d4b7f88ae7d39dcdad) |
+| Breaker armed (`+1 ALIVE`) | [`28bce0c4…b60ada`](https://preprod.cardanoscan.io/transaction/28bce0c4237b8105fc78c30af62793fb46105b3098456486393a56ec88b60ada) |
+| Rover moves (shows `ALIVE` and the quantum canary) | [`1b448c3d…0c19fa3`](https://preprod.cardanoscan.io/transaction/1b448c3dfd18959d9ca9e06fe803d4b6ad542cbeaf54c596a1e346a5f0c19fa3) |
+| Collision proof burns `ALIVE` | [`dab4abf5…42faab`](https://preprod.cardanoscan.io/transaction/dab4abf50d3dece852122249b91d14a5d711157e87f07490e37532541c42faab) |
+| Rover move after the burn | rejected by the validator: `ALIVE` no longer exists |
 | Gift card (template): commit against it | [`52f2ab4b…f2dd91`](https://preprod.cardanoscan.io/transaction/52f2ab4b1a1a627b82c81f9d693eff9e5a9c0c41b2979d6abb15b01f4df2dd91) |
 | Gift card: guardians pause, redeem rejected | [`70f19987…feea1a`](https://preprod.cardanoscan.io/transaction/70f1998779e6e42a6a922c0b9390581af5f51179516631a0aba85bfcb2feea1a) |
 | Gift card: unpause, redeem succeeds | [`024156e2…d772c2`](https://preprod.cardanoscan.io/transaction/024156e2679e470436f02405dbf9acd5fda340e0bbf794cbd406fcfd6fd772c2) / [`901e6d24…b9aec9`](https://preprod.cardanoscan.io/transaction/901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9) |
@@ -85,9 +88,11 @@ just frontend                 # the dashboard against preprod: http://localhost:
 
 **Single command for the frontend: `just frontend`.**
 
-Provider: **Koios works without a key** (`CHAIN_PROVIDER=koios`); add
-`KOIOS_API_KEY` for higher limits, or `BLOCKFROST_API_KEY` if you already have
-one (Blockfrost no longer accepts new accounts). Everything is documented in
+Provider: **Koios works without a key** (`CHAIN_PROVIDER=koios`, the default);
+`KOIOS_API_KEY` raises its limits. **Demeter** (`CHAIN_PROVIDER=demeter`,
+`DEMETER_API_KEY`) works with the hackathon's free credits, and Blockfrost
+(`BLOCKFROST_API_KEY`) if you already have a key (it no longer accepts new
+accounts). Everything is documented in
 [`.env.example`](.env.example).
 
 Other useful commands:
