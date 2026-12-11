@@ -26,6 +26,18 @@ pub fn upper_bound(tx: Transaction) -> Int {
   t
 }
 
+/// Longest validity interval accepted when a transaction *records* a time
+/// (commit, reveal, close request): 20 minutes. The ledger only requires the
+/// lower bound to be in the past, with no limit, so without this cap a
+/// timestamp taken from it could be back-dated arbitrarily.
+pub const max_validity: Int = 1_200_000
+
+/// The validity interval is finite and at most `max_validity` long, so its
+/// lower bound is within `max_validity` of the real time.
+pub fn tight(tx: Transaction) -> Bool {
+  upper_bound(tx) - lower_bound(tx) <= max_validity
+}
+
 /// The whole validity interval is strictly before `deadline`.
 pub fn before(tx: Transaction, deadline: Int) -> Bool {
   upper_bound(tx) < deadline
@@ -120,6 +132,14 @@ fn tx_between(lo: Int, hi: Int) -> Transaction {
     ..transaction.placeholder,
     validity_range: interval.between(lo, hi),
   }
+}
+
+test tight_window_ok() {
+  tight(tx_between(1000, 1000 + max_validity))
+}
+
+test wide_window_is_not_tight() {
+  !tight(tx_between(0, 1000 + max_validity))
 }
 
 test window_active_inside() {

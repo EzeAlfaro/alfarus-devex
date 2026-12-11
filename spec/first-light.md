@@ -191,6 +191,7 @@ template's design; see `docs/DEVEX-FEEDBACK-ONCHAIN.md`).
 |--------|------------|
 | **Spam/DDoS of commits** to drown the committee or force pauses | A commit never pauses anything; pausing needs the guardian quorum. Each commit costs `min_deposit` plus fees and is slashed if not revealed or rejected. |
 | Front-running a finding | Only a salted hash is public until reveal. |
+| **Back-dated timestamps** (the ledger only bounds the validity start from above) | Every transaction that records a time (commit, reveal, close request) must have a validity interval of at most 20 minutes (`max_validity`), so the recorded lower bound is within 20 minutes of the real time. Without it a hunter could fake priority or skip the committee, and a sponsor could skip the notice period. |
 | Copying a revealed report into a new commit | The original commit's slot is earlier; the committee pays priority (and `share_bps` handles honest duplicates). |
 | Committee never answers | `Claim` after `response_window` pays the lowest tier, and from then on the committee can no longer `Reject` (no last-second rejection to keep the deposit). |
 | Sponsor rug-pulls the bounty | `RequestClose` → notice period → `Close`; the notice includes an extra response window so closing can't race a pending `Claim`. |

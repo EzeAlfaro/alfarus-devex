@@ -183,6 +183,9 @@ validator first_light(econ_policy: PolicyId, econ_name: AssetName) {
           report.program_id == program_id,
           report.reveal == None,
           report.committed_at == guards.lower_bound(tx),
+          // Without a tight window the commit could be back-dated to fake
+          // priority.
+          guards.tight(tx),
           bytearray.length(report.commitment) == 32,
           report.severity_claim >= 0,
           report.severity_claim < list.length(program.tiers),
@@ -271,6 +274,8 @@ fn spend_program(
       let out = continuing(tx, own_input, own_hash, nft, next)
       and {
         authorized(program.sponsor, tx),
+        // closing_from starts the notice period: it can't be back-dated.
+        guards.tight(tx),
         lovelace_of(out.value) >= lovelace_of(own_input.output.value),
         tokens_of(tx.mint, own_hash) == [],
       }
@@ -326,6 +331,8 @@ fn spend_report(
       let out = continuing(tx, own_input, own_hash, rt, next)
       and {
         list.has(tx.extra_signatories, report.hunter),
+        // revealed_at starts the committee's clock: it can't be back-dated.
+        guards.tight(tx),
         guards.before(tx, report.committed_at + program.reveal_window),
         commitment_of(report_digest, salt) == report.commitment,
         lovelace_of(out.value) >= deposit,
@@ -1191,5 +1198,52 @@ test create_program_with_descending_tiers_fails() fail {
   run_mint(
     CreateProgram { seed: t_seed() },
     Transaction { ..tx, outputs: [bad] },
+  )
+}
+
+test commit_with_backdated_wide_window_fails() fail {
+  // Valid "from" a day ago: priority would be faked.
+  let tx = commit_tx(t_report(None), 5 * ada, hunter_key, 100, t_program(None))
+  run_mint(
+    Commit { program_id: t_id() },
+    Transaction {
+      ..tx,
+      validity_range: interval.between(100, 100 + 86_400_000),
+    },
+  )
+}
+
+test reveal_backdated_to_skip_the_committee_fails() fail {
+  // revealed_at would be 100 while the real time is much later, so the
+  // response window would look already elapsed.
+  let tx = reveal_tx(100, 1050, hunter_key, 100)
+  run_spend(
+    ReportD(t_report(None)),
+    RevealReport { report_digest: digest, salt },
+    t_ref(2),
+    Transaction {
+      ..tx,
+      validity_range: interval.between(100, 100 + 2 * 1_200_000),
+    },
+  )
+}
+
+test request_close_backdated_wide_window_fails() fail {
+  let tx = program_tx(
+    300 * ada,
+    t_program(None),
+    t_program(Some(10)),
+    sponsor_key,
+    10,
+    assets.zero,
+  )
+  run_spend(
+    ProgramD(t_program(None)),
+    RequestClose,
+    t_ref(1),
+    Transaction {
+      ..tx,
+      validity_range: interval.between(10, 10 + 2 * 1_200_000),
+    },
   )
 }
