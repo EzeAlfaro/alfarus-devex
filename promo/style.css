@@ -345,7 +345,9 @@ body.nogl #sky{display:none}
 #bd video.on{opacity:.5}
 body.nogl #bd video.on{opacity:.62}
 .clip.ok{pointer-events:none}
-/* music credit (CC BY 3.0 attribution) */
+/* music & creator credit */
+.author{margin:24px 0 0;font:500 13px/1.5 var(--mono);color:var(--gold);letter-spacing:.03em}
+.author a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .credit{margin:22px 0 0;font:400 11.5px/1.5 var(--mono);color:rgba(255,255,255,.5);letter-spacing:.02em}
 .credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 /* volume slider next to the sound button */

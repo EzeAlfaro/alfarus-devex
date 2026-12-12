@@ -343,6 +343,30 @@ export function FirstLightApp() {
         {tab === "hunters" && <HuntersView chain={chain} />}
         {tab === "about" && <AboutView />}
       </main>
+
+      <footer
+        style={{
+          maxWidth: 1180,
+          margin: "0 auto",
+          padding: "1.2rem clamp(1rem, 3.5vw, 2rem) 2.4rem",
+          borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          gap: "0.75rem",
+          fontSize: "0.78rem",
+          opacity: 0.75,
+        }}
+      >
+        <span>
+          First Light · Created by{" "}
+          <a href="https://github.com/EzeAlfaro" target="_blank" rel="noreferrer">
+            Ezequiel Alfaro
+          </a>{" "}
+          (Team Alfarus) · Cardano DevX Hackathon 2026
+        </span>
+        <span>Cardano Preprod reference client</span>
+      </footer>
     </div>
   );
 }

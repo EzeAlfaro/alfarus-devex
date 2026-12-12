@@ -135,6 +135,24 @@ export function AboutView() {
           ))}
         </div>
       </article>
+
+      <article className="fla-card">
+        <span className="fla-kicker">Author &amp; Team</span>
+        <h2>Ezequiel Alfaro · Team Alfarus</h2>
+        <p className="fla-dim" style={{ marginBottom: "0.85rem" }}>
+          Created for the Cardano DevX Hackathon 2026 on Cardano Preprod.
+        </p>
+        <div className="fla-doc-links">
+          <a href="https://github.com/EzeAlfaro" target="_blank" rel="noreferrer" className="fla-doc-link">
+            <span>GitHub Profile (@EzeAlfaro)</span>
+            <ExternalLink size={14} />
+          </a>
+          <a href={REPO} target="_blank" rel="noreferrer" className="fla-doc-link">
+            <span>Repository (alfarus-devex)</span>
+            <ExternalLink size={14} />
+          </a>
+        </div>
+      </article>
     </div>
   );
 }

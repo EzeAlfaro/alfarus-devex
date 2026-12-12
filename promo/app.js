@@ -311,7 +311,8 @@ const EXTRA = {
       <button class="pill ghost" type="button" id="btn-film2">Play the film again</button>
     </div>
     <p class="live rv" id="live"><i></i><span id="live-t"></span></p>
-    <div class="chain contracts rv"><div class="chain-h"><span>Live on Cardano preprod · Team Alfarus</span><span>address</span></div>
+    <p class="author rv">Created by <a href="https://github.com/EzeAlfaro" target="_blank" rel="noopener">Ezequiel Alfaro</a> · Team Alfarus · Cardano DevX Hackathon 2026</p>
+    <div class="chain contracts rv"><div class="chain-h"><span>Live on Cardano preprod · Ezequiel Alfaro (Team Alfarus)</span><span>address</span></div>
     ${CONTRACTS.map(([l, , a]) => `<div class="row"><span class="l">${esc(l)}</span><a class="h" href="${AD(a)}" target="_blank" rel="noopener" title="${a}">${a.slice(0, 14)}…${a.slice(-6)}</a></div>`).join('')}</div>
     <p class="credit rv">Music: “Infinite Perspective” by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, edited into a loop.</p>`
 };
@@ -323,7 +324,7 @@ const clipHTML = (s) => s.clips ? `<figure class="clip" data-clips="${s.clips.jo
 function sceneHTML(s, i) {
   if (s.id === 'hero') {
     return `<section class="sc hero" id="hero" data-k="${i}"><div class="col">
-      <p class="hero-k">Cardano DevX Hackathon 2026 · Built on cardano-init and contracts-library</p>
+      <p class="hero-k">Cardano DevX Hackathon 2026 · Created by Ezequiel Alfaro (Team Alfarus) · Built on cardano-init and contracts-library</p>
       <h1>${['First', 'Light'].map((w, j) => `<span class="w"><span style="--i:${j}">${w}</span></span>`).join(' ')}</h1>
       <p class="hero-def" data-ui="def"></p>
       <div class="hero-row"><p class="hero-sub" data-nar="${i}"></p>
@@ -342,7 +343,7 @@ function sceneHTML(s, i) {
     </div>${artHTML(s)}${clipHTML(s)}</section>`;
 }
 q('#story').innerHTML = SC.map(sceneHTML).join('');
-q('#story').insertAdjacentHTML('afterend', `<footer><span>First Light · Team Alfarus · Cardano DevX Hackathon 2026</span><span>Everything shown runs on Cardano preprod. No mainnet, no revenue yet.</span></footer>`);
+q('#story').insertAdjacentHTML('afterend', `<footer><span>First Light · Created by Ezequiel Alfaro (Team Alfarus) · Cardano DevX Hackathon 2026</span><span>Everything shown runs on Cardano preprod. No mainnet, no revenue yet.</span></footer>`);
 const SECTIONS = qa('#story > section');
 q('#hud-t').textContent = String(SC.length).padStart(2, '0');
 
