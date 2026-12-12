@@ -23,8 +23,8 @@ dev: _install
     @npm run --silent serve
 
 # Run an agent against the gateway: pays for data, searches, pays to verify.
-agent: _install
-    @npm run --silent agent
+agent mission='crypto-break': _install
+    @npm run --silent agent -- {{mission}}
 
 clean:
     @rm -rf dist node_modules

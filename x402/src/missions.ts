@@ -54,4 +54,4 @@ export function loadMission(id: string): Mission {
   };
 }
 
-export const catalog = ["asteroid-demo"];
+export const catalog = ["crypto-break", "asteroid-demo", "antibiotic-demo"];

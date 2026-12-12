@@ -241,3 +241,13 @@ test alive_cannot_be_moved_without_burning() fail {
     break_tx(0),
   )
 }
+
+/// The x402 crypto-break mission's agent finds this pair (x402/src/crypto.ts):
+/// the off-chain verifier and this validator agree it is a collision.
+test x402_mission_proof_is_a_breaker_proof() {
+  let proof = Proof { first: "first-light-2837", second: "first-light-4640" }
+  and {
+    collides(proof, 3),
+    collides(proof, 2),
+  }
+}

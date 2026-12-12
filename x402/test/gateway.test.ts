@@ -69,7 +69,7 @@ describe("x402 mission gateway", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("x-brief-blake2b-256")).toMatch(/^[0-9a-f]{64}$/);
     const list = await (await appFetch("http://gateway.test/missions")).json();
-    expect(list[0].id).toBe("asteroid-demo");
+    expect(list.map((m: { id: string }) => m.id)).toEqual(["crypto-break", "asteroid-demo", "antibiotic-demo"]);
   });
 
   it("answers 402 with Cardano requirements in ADA and USDM", async () => {
@@ -125,5 +125,29 @@ describe("x402 mission gateway", () => {
     expect(() =>
       createGateway({ network: "cardano:preprod", payTo: "", facilitator: fakeFacilitator().facilitator, confirmations: 0, acceptUsdm: false }),
     ).toThrow(/X402_PAY_TO/);
+  });
+});
+
+describe("every mission is paid per call", () => {
+  for (const id of ["crypto-break", "asteroid-demo", "antibiotic-demo"]) {
+    it(`${id}: data and verify answer 402 unpaid`, async () => {
+      const { appFetch } = setup();
+      expect((await appFetch(`http://gateway.test/missions/${id}/data`)).status).toBe(402);
+      const res = await appFetch(`http://gateway.test/missions/${id}/verify`, { method: "POST", body: "{}" });
+      expect(res.status).toBe(402);
+    });
+  }
+
+  it("an agent breaks the hash and pays to have it verified", async () => {
+    const { pay } = setup(false);
+    const { search } = await import("../src/crypto.js");
+    const [c] = search();
+    const res = await pay("http://gateway.test/missions/crypto-break/verify", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(c),
+    });
+    expect(res.status).toBe(200);
+    expect((await res.json()).valid).toBe(true);
   });
 });

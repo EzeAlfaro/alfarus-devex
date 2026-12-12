@@ -2,7 +2,7 @@
 // it reads the brief, pays for the data, searches it, pays to verify each
 // finding, and prints what to seal with First Light.
 //
-//   just -f x402/Justfile agent
+//   just -f x402/Justfile agent [crypto-break | asteroid-demo | antibiotic-demo]
 
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -13,7 +13,8 @@ import { toClientCardanoSigner } from "@x402/cardano";
 import { ExactCardanoScheme as CardanoClient } from "@x402/cardano/exact/client";
 import { loadEnv, network, provider, settings } from "./config.js";
 import { fingerprint } from "./missions.js";
-import { search, type Detection, type Frame, type Verdict } from "./verifier.js";
+import { missions } from "./registry.js";
+import { catalog } from "./missions.js";
 
 const b256 = (b: Uint8Array) => blake2b(b, { dkLen: 32 });
 
@@ -43,9 +44,13 @@ async function main() {
     paymentRequirementsSelector: (_v, reqs) => reqs.find((r) => r.asset === "lovelace") ?? reqs[0]!,
   });
   const pay = wrapFetchWithPayment(fetch, client);
-  const base = `${s.gatewayUrl}/missions/asteroid-demo`;
+  const id = process.argv[2] ?? "crypto-break";
+  const logic = missions[id];
+  if (!logic || !catalog.includes(id)) throw new Error(`unknown mission ${id}; try: ${catalog.join(", ")}`);
+  const base = `${s.gatewayUrl}/missions/${id}`;
 
   console.log(`agent ${signer.getAddress()}`);
+  console.log(`mission ${id}`);
 
   const briefRes = await fetch(`${base}/brief`);
   const raw = await briefRes.text();
@@ -55,20 +60,21 @@ async function main() {
 
   const dataRes = await pay(`${base}/data`);
   if (!dataRes.ok) throw new Error(`data: HTTP ${dataRes.status}`);
-  const data = (await dataRes.json()) as { frames: Frame[] };
-  console.log(`data   ${data.frames.length} frames  (${receipt(dataRes)})`);
+  const data = await dataRes.json();
+  console.log(`data   received  (${receipt(dataRes)})`);
 
-  const found: Detection[] = search(data);
-  console.log(`search ${found.length} candidate detections`);
+  const found = logic.search(data as never);
+  console.log(`search ${found.length} candidate contribution(s)`);
   const first = found[0];
   if (!first) return;
+  console.log(`       ${JSON.stringify(first)}`);
 
   const res = await pay(`${base}/verify`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(first),
   });
-  const verdict = (await res.json()) as Verdict;
+  const verdict = (await res.json()) as { valid: boolean; reason: string; report?: string };
   console.log(`verify ${verdict.valid ? "valid" : "rejected"}: ${verdict.reason}  (${receipt(res)})`);
   if (!verdict.valid || !verdict.report) return;
 

@@ -119,7 +119,7 @@ just -f x402/Justfile agent                      # an agent that pays, searches,
 | `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
 | `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
 | `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line, in ADA or any token such as a dollar stablecoin. Each mission has a public [brief](spec/mission-brief.md). Live on preprod (`asteroid-demo`). | [§9](spec/first-light.md) |
-| `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. An agent pays, finds 2026-FL4 in archival frames, verifies and gets the First Light commitment to seal. | [x402/README](x402/README.md) |
+| `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. Three missions: **crypto-break** (an agent breaks a weakened hash; the same proof burns `ALIVE` on the breaker), **asteroid-demo** (find 2026-FL4 in archival frames) and **antibiotic-demo** (a simulated screen against resistant *Acinetobacter*). | [x402/README](x402/README.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 
 contracts-library pieces composed: **Settings** (`settings_typed`, two
@@ -130,7 +130,7 @@ script, withdraw-0) for every role. Off-chain ABI:
 
 ## Security
 
-- **104 on-chain tests**, one or more per threat in the
+- **105 on-chain tests**, one or more per threat in the
   [threat model](spec/first-light.md#7-threat-model): spam below the deposit,
   back-dated commits, wrong salt, draining the vault, skipping the protocol
   fee, double settlement in one transaction, rug-pull before notice, a hijacked

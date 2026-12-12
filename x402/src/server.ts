@@ -10,7 +10,7 @@ import { toFacilitatorCardanoSigner } from "@x402/cardano";
 import { ExactCardanoScheme as CardanoServer } from "@x402/cardano/exact/server";
 import { ExactCardanoScheme as CardanoFacilitator } from "@x402/cardano/exact/facilitator";
 import { catalog, loadMission } from "./missions.js";
-import { dataset, verify, type Detection } from "./verifier.js";
+import { missions } from "./registry.js";
 import type { CardanoNetwork } from "./config.js";
 import { provider } from "./config.js";
 
@@ -103,16 +103,21 @@ export function createGateway(o: GatewayOptions): Hono {
 
   app.use(paymentMiddleware(paidRoutes(o), server, undefined, undefined, o.syncFacilitatorOnStart ?? true));
 
-  app.get("/missions/asteroid-demo/data", (c) => c.json(dataset()));
+  app.get("/missions/:id/data", (c) => {
+    const m = missions[c.req.param("id")];
+    return m ? c.json(m.dataset()) : c.json({ error: "unknown mission" }, 404);
+  });
 
-  app.post("/missions/asteroid-demo/verify", async (c) => {
-    let body: Detection;
+  app.post("/missions/:id/verify", async (c) => {
+    const m = missions[c.req.param("id")];
+    if (!m) return c.json({ error: "unknown mission" }, 404);
+    let body: unknown;
     try {
-      body = (await c.req.json()) as Detection;
+      body = await c.req.json();
     } catch {
-      return c.json({ valid: false, reason: "send one detection as JSON" }, 400);
+      return c.json({ valid: false, reason: "send one contribution as JSON" }, 400);
     }
-    return c.json(verify(body));
+    return c.json(m.verify(body as never));
   });
 
   return app;
