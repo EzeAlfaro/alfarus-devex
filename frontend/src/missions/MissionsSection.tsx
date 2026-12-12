@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ExternalLink, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, ExternalLink, RefreshCw, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import { AgentTerminal } from "./AgentTerminal";
+import { AntibioticScreen } from "./AntibioticScreen";
+import { CryptoBreakVisual } from "./CryptoBreakVisual";
 import { SkyPlot } from "./SkyPlot";
 import {
-  ASTEROID_BRIEF,
-  ASTEROID_BROWSER_BRIEF_HASH,
-  ASTEROID_PREPROD,
+  LIVE_MISSIONS,
+  type LiveMissionId,
   MISSION_CATALOG,
   cardanoscanAddress,
   cardanoscanPolicy,
   cardanoscanTx,
   formatAda,
+  isLiveMissionId,
   type MissionCatalogItem,
 } from "./data";
 import {
-  FALLBACK_SNAPSHOT,
-  fetchAsteroidMissionChainState,
+  buildFallbackSnapshot,
+  fetchMissionChainState,
   isBitSetMsb,
   type MissionChainSnapshot,
   type MissionStage,
@@ -30,26 +32,34 @@ const STAGES: { stage: MissionStage; note: string }[] = [
 ];
 
 export function MissionsSection() {
-  const [selectedId, setSelectedId] = useState<string>("asteroid-demo");
-  const [chain, setChain] = useState<MissionChainSnapshot>(FALLBACK_SNAPSHOT);
+  const [selectedId, setSelectedId] = useState<string>("crypto-break");
+  const [snapshots, setSnapshots] = useState<Record<LiveMissionId, MissionChainSnapshot>>(() => ({
+    "crypto-break": buildFallbackSnapshot("crypto-break"),
+    "asteroid-demo": buildFallbackSnapshot("asteroid-demo"),
+    "antibiotic-demo": buildFallbackSnapshot("antibiotic-demo"),
+  }));
   const [loading, setLoading] = useState<boolean>(true);
   const [scannedFrames, setScannedFrames] = useState<number>(0);
   const [verifiedDetection, setVerifiedDetection] = useState<boolean>(false);
 
-  const loadPreprod = useCallback(async () => {
+  const activeLiveId: LiveMissionId = isLiveMissionId(selectedId) ? selectedId : "crypto-break";
+
+  const loadPreprodFor = useCallback(async (id: LiveMissionId) => {
     setLoading(true);
-    const snap = await fetchAsteroidMissionChainState();
-    setChain(snap);
+    const snap = await fetchMissionChainState(id);
+    setSnapshots((prev) => ({ ...prev, [id]: snap }));
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    void loadPreprod();
-  }, [loadPreprod]);
+    void loadPreprodFor(activeLiveId);
+  }, [activeLiveId, loadPreprodFor]);
 
   const selected: MissionCatalogItem =
     MISSION_CATALOG.find((m) => m.id === selectedId) ?? MISSION_CATALOG[0]!;
 
+  const liveRecord = LIVE_MISSIONS[activeLiveId];
+  const chain = snapshots[activeLiveId];
   const stageOrder = STAGES.map((s) => s.stage);
   const currentStageIndex = stageOrder.indexOf(chain.stage);
 
@@ -62,27 +72,30 @@ export function MissionsSection() {
             <h2 id="missions-title">Missions</h2>
           </div>
           <p>
-            One mission pool can pay thousands of contributors across Merkle-sharded UTxOs. Inspect{" "}
-            <strong>asteroid-demo</strong> live on Cardano Preprod alongside{" "}
-            <code>x402</code> pay-per-frame verification, or browse the spec brief templates across
-            security, science, and medicine.
+            One mission pool can pay thousands of contributors across Merkle-sharded UTxOs. Three
+            missions are live on Cardano Preprod—led by <strong>crypto-break</strong> alongside{" "}
+            <code>x402</code> pay-per-call data and verification—plus illustrative brief templates.
           </p>
         </div>
 
-        {/* 3.1 Category cards */}
-        <div className="flm-catalog" role="list" aria-label="Mission categories">
+        {/* 3.1 Catalog cards: crypto-break featured first, then asteroid-demo, antibiotic-demo, then examples */}
+        <div className="flm-catalog" role="list" aria-label="Mission catalog">
           {MISSION_CATALOG.map((item) => {
             const active = item.id === selected.id;
+            const liveMeta = isLiveMissionId(item.id) ? snapshots[item.id] : null;
             return (
               <button
                 key={item.id}
                 type="button"
                 role="listitem"
                 onClick={() => setSelectedId(item.id)}
-                className={`flm-cat-card ${active ? "is-active" : ""}`}
+                className={`flm-cat-card ${item.featured ? "is-featured" : ""} ${active ? "is-active" : ""}`}
               >
                 <div className="flm-cat-top">
-                  <span className="flm-cat-name">{item.categoryLabel}</span>
+                  <span className="flm-cat-name">
+                    {item.categoryLabel}
+                    {item.featured ? " · flagship" : ""}
+                  </span>
                   {item.status === "live" ? (
                     <span className="flm-pill flm-pill-teal">live · preprod</span>
                   ) : (
@@ -94,9 +107,7 @@ export function MissionsSection() {
                 <div className="flm-cat-foot">
                   <span>{formatAda(item.brief.rewards.pool)} pool</span>
                   <span>
-                    {item.status === "live"
-                      ? `${formatAda(chain.totalRemainingLovelace)} left`
-                      : "spec template"}
+                    {liveMeta ? `${formatAda(liveMeta.totalRemainingLovelace)} left` : "spec template"}
                   </span>
                 </div>
               </button>
@@ -104,26 +115,36 @@ export function MissionsSection() {
           })}
         </div>
 
-        {/* 3.2 Selected mission detail */}
+        {/* Selected mission detail */}
         {selected.status === "live" ? (
           <div className="flm-detail">
-            {/* Readable brief + blake2b_256 on-chain verification + lifecycle */}
+            {/* Readable brief + blake2b_256 verification badge (honest live vs snapshot) + lifecycle */}
             <article className="flm-card">
               <div className="flm-detail-head">
                 <div>
-                  <span className="flm-kicker">{selected.brief.category} · {selected.brief.id}</span>
-                  <h3>{ASTEROID_BRIEF.title}</h3>
+                  <span className="flm-kicker">
+                    {liveRecord.brief.category} · {liveRecord.missionId}
+                  </span>
+                  <h3>{liveRecord.brief.title}</h3>
                   <p style={{ margin: 0, color: "var(--m-dim)", maxWidth: "66ch" }}>
-                    {ASTEROID_BRIEF.summary}
+                    {liveRecord.brief.summary}
                   </p>
                 </div>
                 <div className="flm-detail-badges">
-                  {chain.briefVerifiedOnChain ? (
-                    <span className="flm-pill flm-pill-teal">
-                      <ShieldCheck size={14} /> brief verified on-chain
-                    </span>
+                  {chain.briefMatches ? (
+                    chain.source === "koios-preprod" ? (
+                      <span className="flm-pill flm-pill-teal">
+                        <ShieldCheck size={14} /> brief verified on-chain
+                      </span>
+                    ) : (
+                      <span className="flm-pill flm-pill-gold">
+                        <ShieldCheck size={14} /> brief verified (snapshot)
+                      </span>
+                    )
                   ) : (
-                    <span className="flm-pill flm-pill-alarm">brief mismatch</span>
+                    <span className="flm-pill flm-pill-alarm">
+                      <ShieldAlert size={14} /> brief mismatch
+                    </span>
                   )}
                   <span className="flm-pill flm-pill-gold">
                     {chain.source === "koios-preprod" ? "Koios Preprod live" : "Preprod snapshot"}
@@ -131,7 +152,7 @@ export function MissionsSection() {
                   <button
                     type="button"
                     className="flm-icon-btn"
-                    onClick={() => void loadPreprod()}
+                    onClick={() => void loadPreprodFor(activeLiveId)}
                     disabled={loading}
                     title="Refresh shards from Koios Preprod"
                     aria-label="Refresh shards from Koios Preprod"
@@ -150,12 +171,16 @@ export function MissionsSection() {
               {/* Browser blake2b_256 vs shard datum brief hash */}
               <div className="flm-hash-box">
                 <div className="flm-hash-item">
-                  <span>Browser blake2b_256 (x402/missions/asteroid-demo.json)</span>
-                  <code>{ASTEROID_BROWSER_BRIEF_HASH}</code>
+                  <span>Browser blake2b_256 (x402/missions/{liveRecord.missionId}.json)</span>
+                  <code>{liveRecord.browserBriefHash}</code>
                 </div>
                 <div className="flm-hash-item">
-                  <span>On-chain shard datum .brief (Koios Preprod)</span>
-                  <code>{chain.shards[0]?.briefHash ?? ASTEROID_PREPROD.expectedBriefHash}</code>
+                  <span>
+                    {chain.source === "koios-preprod"
+                      ? "Live shard datum .brief (Koios Preprod)"
+                      : "Recorded shard datum .brief (snapshot)"}
+                  </span>
+                  <code>{chain.shards[0]?.briefHash ?? liveRecord.expectedBriefHash}</code>
                 </div>
               </div>
 
@@ -164,29 +189,30 @@ export function MissionsSection() {
                 <div className="flm-brief-cell">
                   <dt>Work unit</dt>
                   <dd>
-                    {ASTEROID_BRIEF.unit.description}
+                    {liveRecord.brief.unit.description}
                     <div className="flm-mono flm-muted-text" style={{ fontSize: "0.73rem", marginTop: "0.25rem" }}>
-                      {ASTEROID_BRIEF.unit.format}
+                      {liveRecord.brief.unit.format}
                     </div>
                   </dd>
                 </div>
                 <div className="flm-brief-cell">
                   <dt>Verification</dt>
                   <dd>
-                    {ASTEROID_BRIEF.verification.kind} · <code>{ASTEROID_BRIEF.verification.script}</code>
+                    {liveRecord.brief.verification.kind} · <code>{liveRecord.brief.verification.script}</code>
                   </dd>
                 </div>
                 <div className="flm-brief-cell">
                   <dt>Pool &amp; payout tier</dt>
                   <dd>
-                    {formatAda(ASTEROID_BRIEF.rewards.pool)} total ·{" "}
-                    {formatAda(ASTEROID_BRIEF.rewards.tiers[0]?.amount ?? 2_000_000)} per detection
+                    {formatAda(liveRecord.brief.rewards.pool)} total ·{" "}
+                    {formatAda(liveRecord.brief.rewards.tiers[0]?.amount ?? 2_000_000)} per{" "}
+                    {liveRecord.brief.rewards.tiers[0]?.name ?? "claim"}
                   </dd>
                 </div>
                 <div className="flm-brief-cell">
                   <dt>Duplicate rule &amp; deposit</dt>
                   <dd>
-                    <code>{ASTEROID_BRIEF.unit.duplicates}</code> · {formatAda(ASTEROID_BRIEF.deposit)} deposit
+                    <code>{liveRecord.brief.unit.duplicates}</code> · {formatAda(liveRecord.brief.deposit)} deposit
                   </dd>
                 </div>
               </dl>
@@ -254,7 +280,10 @@ export function MissionsSection() {
                               </span>
                             );
                           })}
-                          <span className="flm-mono flm-muted-text" style={{ fontSize: "0.75rem", marginLeft: "0.35rem", alignSelf: "center" }}>
+                          <span
+                            className="flm-mono flm-muted-text"
+                            style={{ fontSize: "0.75rem", marginLeft: "0.35rem", alignSelf: "center" }}
+                          >
                             claimed=0x{shard.claimedHex}
                           </span>
                         </div>
@@ -288,52 +317,67 @@ export function MissionsSection() {
                 <div className="flm-links-list">
                   <div className="flm-tx-row">
                     <span>Mission Policy ID</span>
-                    <a href={cardanoscanPolicy(ASTEROID_PREPROD.policyId)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.policyId.slice(0, 14)}… <ExternalLink size={11} style={{ display: "inline" }} />
+                    <a href={cardanoscanPolicy(liveRecord.policyId)} target="_blank" rel="noreferrer">
+                      {liveRecord.policyId.slice(0, 14)}… <ExternalLink size={11} style={{ display: "inline" }} />
                     </a>
                   </div>
                   <div className="flm-tx-row">
                     <span>Script Address</span>
-                    <a href={cardanoscanAddress(ASTEROID_PREPROD.address)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.address.slice(0, 16)}… <ExternalLink size={11} style={{ display: "inline" }} />
+                    <a href={cardanoscanAddress(liveRecord.address)} target="_blank" rel="noreferrer">
+                      {liveRecord.address.slice(0, 16)}… <ExternalLink size={11} style={{ display: "inline" }} />
                     </a>
                   </div>
                   <div className="flm-tx-row">
                     <span>Open (2 shards × 10 ADA)</span>
-                    <a href={cardanoscanTx(ASTEROID_PREPROD.txs.open)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.txs.open.slice(0, 14)}… ↗
+                    <a href={cardanoscanTx(liveRecord.openTxHash)} target="_blank" rel="noreferrer">
+                      {liveRecord.openTxHash.slice(0, 14)}… ↗
                     </a>
                   </div>
                   <div className="flm-tx-row">
                     <span>Publish (4-leaf Merkle root)</span>
-                    <a href={cardanoscanTx(ASTEROID_PREPROD.txs.publish)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.txs.publish.slice(0, 14)}… ↗
+                    <a href={cardanoscanTx(liveRecord.publishTxHash)} target="_blank" rel="noreferrer">
+                      {liveRecord.publishTxHash.slice(0, 14)}… ↗
                     </a>
                   </div>
                   <div className="flm-tx-row">
                     <span>ClaimShare leaf #0 (2 ADA)</span>
-                    <a href={cardanoscanTx(ASTEROID_PREPROD.txs.claim1)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.txs.claim1.slice(0, 14)}… ↗
+                    <a href={cardanoscanTx(liveRecord.claim1TxHash)} target="_blank" rel="noreferrer">
+                      {liveRecord.claim1TxHash.slice(0, 14)}… ↗
                     </a>
                   </div>
-                  <div className="flm-tx-row">
-                    <span>ClaimShare leaf #1 (2 ADA)</span>
-                    <a href={cardanoscanTx(ASTEROID_PREPROD.txs.claim2)} target="_blank" rel="noreferrer">
-                      {ASTEROID_PREPROD.txs.claim2.slice(0, 14)}… ↗
-                    </a>
-                  </div>
-                  <div className="flm-tx-row">
-                    <span>Duplicate Claim leaf #0</span>
-                    <span className="flm-pill flm-pill-alarm">rejected on-chain</span>
-                  </div>
+                  {liveRecord.claim2TxHash && (
+                    <div className="flm-tx-row">
+                      <span>ClaimShare leaf #1 (2 ADA)</span>
+                      <a href={cardanoscanTx(liveRecord.claim2TxHash)} target="_blank" rel="noreferrer">
+                        {liveRecord.claim2TxHash.slice(0, 14)}… ↗
+                      </a>
+                    </div>
+                  )}
+                  {liveRecord.duplicateClaimRejected && (
+                    <div className="flm-tx-row">
+                      <span>Duplicate Claim leaf #0</span>
+                      <span className="flm-pill flm-pill-alarm">rejected on-chain</span>
+                    </div>
+                  )}
                 </div>
               </article>
             </div>
 
-            {/* 3.3 Agent via x402 + 3.4 Mini cielo */}
+            {/* Agent via x402 + mission-specific live visual */}
             <div className="flm-x402-grid">
-              <AgentTerminal onScanFrame={setScannedFrames} onVerified={setVerifiedDetection} />
-              <SkyPlot scannedFrames={scannedFrames} verifiedCounted={verifiedDetection} />
+              <AgentTerminal
+                missionId={activeLiveId}
+                onSelectMission={(id) => setSelectedId(id)}
+                onScanFrame={setScannedFrames}
+                onVerified={setVerifiedDetection}
+              />
+              {activeLiveId === "crypto-break" ? (
+                <CryptoBreakVisual />
+              ) : activeLiveId === "antibiotic-demo" ? (
+                <AntibioticScreen />
+              ) : (
+                <SkyPlot scannedFrames={scannedFrames} verifiedCounted={verifiedDetection} />
+              )}
             </div>
           </div>
         ) : (
@@ -341,7 +385,9 @@ export function MissionsSection() {
           <article className="flm-card">
             <div className="flm-detail-head">
               <div>
-                <span className="flm-kicker">{selected.categoryLabel} · {selected.brief.id}</span>
+                <span className="flm-kicker">
+                  {selected.categoryLabel} · {selected.brief.id}
+                </span>
                 <h3>{selected.brief.title}</h3>
                 <p style={{ margin: 0, color: "var(--m-dim)", maxWidth: "66ch" }}>
                   {selected.brief.summary}
@@ -357,7 +403,7 @@ export function MissionsSection() {
               <code>{selected.brief.schema}</code>. It is not deployed as a live pool on Preprod—select{" "}
               <button
                 type="button"
-                onClick={() => setSelectedId("asteroid-demo")}
+                onClick={() => setSelectedId("crypto-break")}
                 style={{
                   background: "none",
                   border: 0,
@@ -368,9 +414,9 @@ export function MissionsSection() {
                   font: "inherit",
                 }}
               >
-                Find 2026-FL4 in the archives
+                Break the hash before an attacker does
               </button>{" "}
-              to inspect live shards and x402 settlements.
+              to inspect live Preprod shards and x402 settlements.
             </div>
 
             <dl className="flm-brief-grid">

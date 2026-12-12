@@ -1,4 +1,4 @@
-import { ASTEROID_BROWSER_BRIEF_HASH, ASTEROID_PREPROD } from "./data";
+import { LIVE_MISSIONS, type LiveMissionId } from "./data";
 
 export type MissionStage = "Open" | "Reviewing" | "Paying" | "Closing";
 
@@ -10,7 +10,7 @@ export interface ShardChainView {
   lovelace: bigint;
   briefHash: string;
   briefMatchesBrowser: boolean;
-  currency: "ADA" | string;
+  currency: string;
   merkleRoot: string;
   rootPublished: boolean;
   claimedHex: string;
@@ -20,10 +20,11 @@ export interface ShardChainView {
 }
 
 export interface MissionChainSnapshot {
+  missionId: LiveMissionId;
   source: "koios-preprod" | "cached-fallback";
   syncedAt: string;
   stage: MissionStage;
-  briefVerifiedOnChain: boolean;
+  briefMatches: boolean;
   totalRemainingLovelace: bigint;
   shards: ShardChainView[];
   note?: string;
@@ -200,7 +201,7 @@ function decodeMissionShardDatum(cborHex: string) {
   const currency =
     currencyVal.tag === 0
       ? "ADA"
-      : currencyVal.fields[0]?.kind === "bytes" && currencyVal.fields[1]?.kind === "bytes"
+      : currencyVal.fields[0]?.kind === "bytes"
         ? `${currencyVal.fields[0].hex.slice(0, 8)}…`
         : "Token";
   return {
@@ -217,61 +218,70 @@ export function deriveMissionStage(shards: ShardChainView[], nowMs = Date.now())
   if (shards.length === 0) return "Closing";
   const allPastDeadline = shards.every((s) => nowMs >= s.deadlineMs);
   if (allPastDeadline) return "Closing";
-  const anyClaimed = shards.some((s) => s.claimedCount > 0);
-  if (anyClaimed) return "Paying";
-  const anyPublished = shards.some((s) => s.rootPublished);
-  if (anyPublished) return "Reviewing";
+  if (shards.some((s) => s.claimedCount > 0)) return "Paying";
+  if (shards.some((s) => s.rootPublished)) return "Reviewing";
   return "Open";
 }
 
-export const FALLBACK_SNAPSHOT: MissionChainSnapshot = {
-  source: "cached-fallback",
-  syncedAt: "Preprod snapshot (deploy cff9dd0)",
-  stage: "Paying",
-  briefVerifiedOnChain: ASTEROID_BROWSER_BRIEF_HASH === ASTEROID_PREPROD.expectedBriefHash,
-  totalRemainingLovelace: 16_000_000n,
-  shards: [
-    {
-      shardIndex: 0,
-      shardAssetHex: "0000",
-      utxoRef: `${ASTEROID_PREPROD.txs.claim2}#0`,
-      txHash: ASTEROID_PREPROD.txs.claim2,
-      lovelace: 6_000_000n,
-      briefHash: ASTEROID_PREPROD.expectedBriefHash,
-      briefMatchesBrowser: ASTEROID_BROWSER_BRIEF_HASH === ASTEROID_PREPROD.expectedBriefHash,
-      currency: "ADA",
-      merkleRoot: ASTEROID_PREPROD.merkleRoot,
-      rootPublished: true,
-      claimedHex: "c000",
-      claimedCount: 2,
-      publishedLines: 4,
-      deadlineMs: ASTEROID_PREPROD.deadlineMs,
-    },
-    {
-      shardIndex: 1,
-      shardAssetHex: "0001",
-      utxoRef: `${ASTEROID_PREPROD.txs.open}#1`,
-      txHash: ASTEROID_PREPROD.txs.open,
-      lovelace: 10_000_000n,
-      briefHash: ASTEROID_PREPROD.expectedBriefHash,
-      briefMatchesBrowser: ASTEROID_BROWSER_BRIEF_HASH === ASTEROID_PREPROD.expectedBriefHash,
-      currency: "ADA",
-      merkleRoot: "00".repeat(32),
-      rootPublished: false,
-      claimedHex: "0000",
-      claimedCount: 0,
-      publishedLines: 0,
-      deadlineMs: ASTEROID_PREPROD.deadlineMs,
-    },
-  ],
-};
+export function buildFallbackSnapshot(missionId: LiveMissionId, note?: string): MissionChainSnapshot {
+  const m = LIVE_MISSIONS[missionId];
+  const latestShard0Tx = m.claim2TxHash ?? m.claim1TxHash;
+  const briefMatches = m.browserBriefHash === m.expectedBriefHash;
+  return {
+    missionId,
+    source: "cached-fallback",
+    syncedAt: "Preprod snapshot (deployment-preprod.json)",
+    stage: "Paying",
+    briefMatches,
+    totalRemainingLovelace: m.fallbackRemainingLovelace,
+    shards: [
+      {
+        shardIndex: 0,
+        shardAssetHex: "0000",
+        utxoRef: `${latestShard0Tx}#0`,
+        txHash: latestShard0Tx,
+        lovelace: m.fallbackShard0Lovelace,
+        briefHash: m.expectedBriefHash,
+        briefMatchesBrowser: briefMatches,
+        currency: "ADA",
+        merkleRoot: m.merkleRoot,
+        rootPublished: true,
+        claimedHex: m.fallbackClaimedHex,
+        claimedCount: m.fallbackClaimedCount,
+        publishedLines: m.publishedLeavesShard0,
+        deadlineMs: m.deadlineMs,
+      },
+      {
+        shardIndex: 1,
+        shardAssetHex: "0001",
+        utxoRef: `${m.openTxHash}#1`,
+        txHash: m.openTxHash,
+        lovelace: m.lovelacePerShard,
+        briefHash: m.expectedBriefHash,
+        briefMatchesBrowser: briefMatches,
+        currency: "ADA",
+        merkleRoot: "00".repeat(32),
+        rootPublished: false,
+        claimedHex: "0000",
+        claimedCount: 0,
+        publishedLines: 0,
+        deadlineMs: m.deadlineMs,
+      },
+    ],
+    ...(note ? { note } : {}),
+  };
+}
 
-export async function fetchAsteroidMissionChainState(signal?: AbortSignal): Promise<MissionChainSnapshot> {
+export async function fetchMissionChainState(
+  missionId: LiveMissionId,
+  signal?: AbortSignal,
+): Promise<MissionChainSnapshot> {
+  const m = LIVE_MISSIONS[missionId];
   try {
     const res = await fetch("https://preprod.koios.rest/api/v1/address_utxos", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ _addresses: [ASTEROID_PREPROD.address], _extended: true }),
+      body: JSON.stringify({ _addresses: [m.address], _extended: true }),
       signal,
     });
     if (!res.ok) {
@@ -281,7 +291,7 @@ export async function fetchAsteroidMissionChainState(signal?: AbortSignal): Prom
     const shards: ShardChainView[] = [];
 
     for (const utxo of utxos) {
-      const shardToken = utxo.asset_list?.find((a) => a.policy_id.toLowerCase() === ASTEROID_PREPROD.policyId);
+      const shardToken = utxo.asset_list?.find((a) => a.policy_id.toLowerCase() === m.policyId);
       const datumHex = utxo.inline_datum?.bytes;
       if (!shardToken || !datumHex) continue;
 
@@ -290,7 +300,7 @@ export async function fetchAsteroidMissionChainState(signal?: AbortSignal): Prom
       const claimedCount = countSetBits(decoded.claimedHex);
       const publishedLines = rootPublished
         ? decoded.shardIndex === 0
-          ? ASTEROID_PREPROD.publishedLeavesShard0
+          ? m.publishedLeavesShard0
           : 16
         : 0;
 
@@ -301,7 +311,7 @@ export async function fetchAsteroidMissionChainState(signal?: AbortSignal): Prom
         txHash: utxo.tx_hash,
         lovelace: BigInt(utxo.value),
         briefHash: decoded.briefHash,
-        briefMatchesBrowser: decoded.briefHash === ASTEROID_BROWSER_BRIEF_HASH,
+        briefMatchesBrowser: decoded.briefHash === m.browserBriefHash,
         currency: decoded.currency,
         merkleRoot: decoded.merkleRoot,
         rootPublished,
@@ -313,28 +323,29 @@ export async function fetchAsteroidMissionChainState(signal?: AbortSignal): Prom
     }
 
     if (shards.length === 0) {
-      return {
-        ...FALLBACK_SNAPSHOT,
-        note: "Koios returned 0 live shard UTxOs; showing last verified Preprod state.",
-      };
+      return buildFallbackSnapshot(
+        missionId,
+        "Koios returned 0 live shard UTxOs; showing last verified Preprod snapshot.",
+      );
     }
 
     shards.sort((a, b) => a.shardIndex - b.shardIndex);
     const totalRemainingLovelace = shards.reduce((sum, s) => sum + s.lovelace, 0n);
-    const briefVerifiedOnChain = shards.every((s) => s.briefMatchesBrowser);
+    const briefMatches = shards.every((s) => s.briefMatchesBrowser);
 
     return {
+      missionId,
       source: "koios-preprod",
       syncedAt: new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC",
       stage: deriveMissionStage(shards),
-      briefVerifiedOnChain,
+      briefMatches,
       totalRemainingLovelace,
       shards,
     };
   } catch (err) {
-    return {
-      ...FALLBACK_SNAPSHOT,
-      note: `Koios unavailable (${err instanceof Error ? err.message : "network error"}); showing verified Preprod snapshot.`,
-    };
+    return buildFallbackSnapshot(
+      missionId,
+      `Koios unavailable (${err instanceof Error ? err.message : "network error"}); showing verified snapshot.`,
+    );
   }
 }

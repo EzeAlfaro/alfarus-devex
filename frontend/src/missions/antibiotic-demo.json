@@ -1,0 +1,40 @@
+{
+  "schema": "first-light/mission-brief/v1",
+  "id": "antibiotic-demo",
+  "title": "Find a hit against resistant Acinetobacter",
+  "category": "medicine",
+  "summary": "A simulated screen of 40 compounds against carbapenem-resistant Acinetobacter baumannii, a WHO critical-priority pathogen. Each compound that is potent, selective and drug-like counts. Simulated data for the First Light demo: no real compound or assay.",
+  "organizer": { "name": "Alfarus (demo)", "contact": "https://github.com/EzeAlfaro/alfarus-devex" },
+  "unit": {
+    "description": "one hit compound: MIC <= 4 ug/mL, selectivity index CC50/MIC >= 10, passes Lipinski's rule of five",
+    "format": "antibiotic-demo|<compound id>|MIC=<ug/mL>|SI=<selectivity index>",
+    "duplicates": "first-sealed"
+  },
+  "verification": {
+    "kind": "script",
+    "script": "x402/src/antibiotic.ts",
+    "judges": ["Alfarus committee"],
+    "x402": { "url": "/missions/antibiotic-demo/verify", "price": "1000000", "currency": "ADA" }
+  },
+  "rewards": {
+    "currency": "ADA",
+    "tiers": [{ "name": "hit", "amount": 2000000 }],
+    "pool": 20000000
+  },
+  "deposit": 2000000,
+  "timeline": {
+    "opens": "2026-12-12T00:00:00Z",
+    "reveal_until": "2026-12-18T00:00:00Z",
+    "deadline": "2026-12-19T00:00:00Z"
+  },
+  "resources": [
+    { "label": "plate readouts and cytotoxicity (simulated)", "url": "/missions/antibiotic-demo/data", "x402": "1000000 lovelace per call" },
+    { "label": "spec", "url": "https://github.com/EzeAlfaro/alfarus-devex/blob/main/spec/mission-brief.md" }
+  ],
+  "license": "CC-BY-4.0 for revealed hits",
+  "onchain": {
+    "network": "preprod",
+    "program_or_pool": "mission_pool, see docs/DEPLOY-PREPROD.md",
+    "settings": ""
+  }
+}
