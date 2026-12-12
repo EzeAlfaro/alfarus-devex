@@ -5,6 +5,7 @@ import { Landing } from "./landing/Landing";
 import "./index.css";
 import "./landing/landing.css";
 import "./app/app.css";
+import "./app/app-theme.css";
 
 function isAppRoute(): boolean {
   const hash = window.location.hash.toLowerCase();

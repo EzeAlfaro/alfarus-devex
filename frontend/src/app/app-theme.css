@@ -1,0 +1,507 @@
+/* First Light app: the observatory logbook.
+ *
+ * Same world as the immersive story (night, gold, Anton, Instrument Serif,
+ * JetBrains Mono), but in tool mode: a registry of who saw what first, so the
+ * app reads as ruled ledger pages, not as a stack of SaaS cards. Hairlines
+ * instead of boxes, square corners, numbers set large, data in mono.
+ * Loaded after app.css; every rule is scoped to .fla-root.
+ */
+
+.fla-root {
+  --a-night: #070b24;
+  --a-night-2: #0c1338;
+  --a-night-3: #16205a;
+  --a-parchment: #f1e9d6;
+  --a-dim: rgba(241, 233, 214, 0.66);
+  --a-mist: rgba(241, 233, 214, 0.52);
+  --a-gold: #f2c46d;
+  --a-teal: #a6dcff;
+  --a-alarm: #ff4f3f;
+  --a-line: rgba(242, 196, 109, 0.22);
+  --a-line-soft: rgba(241, 233, 214, 0.1);
+  --a-big: "Anton", "Oswald", Impact, "Arial Narrow", sans-serif;
+  --a-display: "Instrument Serif", Georgia, serif;
+  --a-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --a-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  background:
+    radial-gradient(120% 70% at 78% -10%, #16205a 0%, transparent 60%),
+    var(--a-night);
+  font-size: 15.5px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.fla-root ::selection {
+  background: var(--a-gold);
+  color: var(--a-night);
+}
+
+.fla-root :focus-visible {
+  outline: 2px solid var(--a-gold);
+  outline-offset: 3px;
+}
+
+/* ---------- corners: square everywhere except the gold action pill ---------- */
+.fla-root .fla-card,
+.fla-root .fla-stat,
+.fla-root .fla-detail-stats,
+.fla-root .fla-code-box,
+.fla-root .fla-step-card,
+.fla-root .fla-role-box,
+.fla-root .fla-snapshot-banner,
+.fla-root .fla-warning-box,
+.fla-root .fla-security-box,
+.fla-root .fla-wallet-box,
+.fla-root .fla-wallet-drawer,
+.fla-root .fla-table-wrap,
+.fla-root .fla-textarea,
+.fla-root .fla-field input,
+.fla-root .fla-field select,
+.fla-root .fla-field textarea,
+.fla-root .fla-metrics-grid,
+.fla-root .fla-triage-item,
+.fla-root .fla-report-row,
+.fla-root .fla-timeline-item {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ---------- top bar ---------- */
+.fla-root .fla-topbar {
+  background: rgba(7, 11, 36, 0.86);
+  border-bottom: 1px solid var(--a-line);
+  backdrop-filter: blur(10px);
+}
+
+.fla-root .fla-wordmark {
+  font: 400 1.45rem/1 var(--a-big);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.fla-root .fla-nav-btn {
+  border-radius: 0;
+  border: 0;
+  font: 500 0.8rem/1 var(--a-mono);
+  color: var(--a-mist);
+  padding: 0.6rem 0.55rem;
+  background: none;
+}
+
+.fla-root .fla-nav-btn::before,
+.fla-root .fla-nav-btn::after {
+  color: var(--a-gold);
+  opacity: 0;
+  display: inline-block;
+  transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.fla-root .fla-nav-btn::before {
+  content: "[";
+  margin-right: 0.3em;
+  transform: translateX(4px);
+}
+
+.fla-root .fla-nav-btn::after {
+  content: "]";
+  margin-left: 0.3em;
+  transform: translateX(-4px);
+}
+
+.fla-root .fla-nav-btn:hover {
+  color: var(--a-parchment);
+}
+
+.fla-root .fla-nav-btn.is-active,
+.fla-root .fla-nav-btn[aria-current="page"] {
+  background: none;
+  color: var(--a-parchment);
+  border: 0;
+}
+
+.fla-root .fla-nav-btn.is-active::before,
+.fla-root .fla-nav-btn.is-active::after,
+.fla-root .fla-nav-btn[aria-current="page"]::before,
+.fla-root .fla-nav-btn[aria-current="page"]::after {
+  opacity: 1;
+  transform: none;
+}
+
+/* role bar: a thin instrument strip under the bar */
+.fla-root .fla-role-bar {
+  background: transparent;
+  border-bottom: 1px solid var(--a-line-soft);
+}
+
+.fla-root .fla-role-btn,
+.fla-root .fla-chip {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  padding: 0.35rem 0.15rem;
+  margin-right: 0.7rem;
+  font: 500 0.76rem/1 var(--a-mono);
+  color: var(--a-mist);
+}
+
+.fla-root .fla-role-btn:hover,
+.fla-root .fla-chip:hover {
+  color: var(--a-parchment);
+}
+
+.fla-root .fla-role-btn.is-active,
+.fla-root .fla-chip.is-active {
+  background: none;
+  color: var(--a-gold);
+  border-bottom-color: var(--a-gold);
+}
+
+/* ---------- headings ---------- */
+.fla-root .fla-kicker {
+  font: 500 0.74rem/1.4 var(--a-mono);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--a-gold);
+  margin-bottom: 0.9rem;
+}
+
+.fla-root .fla-kicker::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 1px;
+  background: var(--a-gold);
+  vertical-align: middle;
+  margin-right: 10px;
+}
+
+.fla-root .fla-view-head h1,
+.fla-root .fla-detail-head h1 {
+  font: 400 clamp(2.9rem, 7vw, 6.4rem)/0.9 var(--a-big);
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+.fla-root .fla-view-head p,
+.fla-root .fla-detail-head p {
+  max-width: 58ch;
+  color: var(--a-dim);
+}
+
+.fla-root .fla-view-head > div:first-child > p:first-of-type {
+  font: 400 italic clamp(1.25rem, 2vw, 1.6rem)/1.25 var(--a-display);
+  color: var(--a-gold);
+  margin-top: 1rem;
+}
+
+.fla-root .fla-card h2,
+.fla-root .fla-card h3 {
+  font: 400 clamp(1.45rem, 2.2vw, 1.9rem)/1.1 var(--a-display);
+  letter-spacing: 0;
+}
+
+.fla-root .fla-subhead {
+  font: 500 0.76rem/1.4 var(--a-mono);
+  color: var(--a-gold);
+  margin: 1.4rem 0 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--a-line);
+}
+
+/* ---------- numbers ---------- */
+.fla-root .fla-summary-strip {
+  gap: 0;
+  border: 1px solid var(--a-line);
+}
+
+.fla-root .fla-stat {
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--a-line);
+  padding: 0.8rem 1.3rem 0.9rem;
+}
+
+.fla-root .fla-stat:last-child {
+  border-right: 0;
+}
+
+.fla-root .fla-stat span,
+.fla-root .fla-metrics-grid span,
+.fla-root .fla-detail-stats span {
+  font: 500 0.7rem/1.3 var(--a-mono);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--a-mist);
+}
+
+.fla-root .fla-stat strong {
+  display: block;
+  font: 400 clamp(1.9rem, 3vw, 2.6rem)/1 var(--a-big);
+  color: var(--a-parchment);
+  margin-top: 0.35rem;
+}
+
+.fla-root .fla-metrics-grid,
+.fla-root .fla-detail-stats {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--a-line-soft);
+  border-bottom: 1px solid var(--a-line-soft);
+  padding: 0.85rem 0;
+}
+
+.fla-root .fla-metrics-grid strong,
+.fla-root .fla-detail-stats strong {
+  font: 400 1.5rem/1.05 var(--a-big);
+  letter-spacing: 0.01em;
+  color: var(--a-parchment);
+}
+
+/* ---------- the ledger: program grid as ruled cells ---------- */
+.fla-root .fla-program-grid,
+.fla-root .fla-hunter-grid,
+.fla-root .fla-roles-grid,
+.fla-root .fla-steps-grid {
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+
+.fla-root .fla-card {
+  background: rgba(7, 11, 36, 0.9);
+  border: 1px solid var(--a-line-soft);
+}
+
+.fla-root .fla-program-grid > .fla-card,
+.fla-root .fla-hunter-grid > .fla-card,
+.fla-root .fla-roles-grid > *,
+.fla-root .fla-steps-grid > * {
+  border: 0;
+  background: var(--a-night);
+  transition: background 0.3s ease;
+}
+
+.fla-root .fla-program-grid > .fla-card:hover,
+.fla-root .fla-hunter-grid > .fla-card:hover {
+  background: var(--a-night-2);
+  transform: none;
+}
+
+/* the live bug bounty is the flagship: a gold rule on its left edge */
+.fla-root .fla-program-card.is-bounty {
+  box-shadow: inset 3px 0 0 var(--a-gold);
+}
+
+.fla-root .fla-card-tagline {
+  color: var(--a-dim);
+}
+
+/* ---------- status marks ---------- */
+.fla-root .fla-pill {
+  border-radius: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 500 0.74rem/1.2 var(--a-mono);
+  gap: 0.4rem;
+}
+
+.fla-root .fla-pill::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.fla-root .fla-pill svg {
+  display: none;
+}
+
+.fla-root .fla-pill-teal {
+  color: var(--a-teal);
+}
+
+.fla-root .fla-pill-gold {
+  color: var(--a-gold);
+}
+
+.fla-root .fla-pill-alarm {
+  color: var(--a-alarm);
+}
+
+.fla-root .fla-pill-muted {
+  color: var(--a-mist);
+}
+
+/* ---------- actions ---------- */
+.fla-root .fla-btn {
+  font: 600 0.8rem/1 var(--a-mono);
+  letter-spacing: 0.01em;
+  min-height: 42px;
+}
+
+.fla-root .fla-btn-gold {
+  background: var(--a-gold);
+  color: var(--a-night);
+  border-radius: 999px;
+  padding: 0.7rem 1.2rem;
+}
+
+.fla-root .fla-btn-gold:hover:not(:disabled) {
+  background: #ffd88c;
+}
+
+.fla-root .fla-btn-ghost {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0.7rem 0.4rem;
+  color: var(--a-parchment);
+}
+
+.fla-root .fla-btn-ghost::before,
+.fla-root .fla-btn-ghost::after {
+  color: var(--a-gold);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.fla-root .fla-btn-ghost::before {
+  content: "[";
+  margin-right: 0.35em;
+}
+
+.fla-root .fla-btn-ghost::after {
+  content: "]";
+  margin-left: 0.35em;
+}
+
+.fla-root .fla-btn-ghost:hover:not(:disabled)::before {
+  transform: translateX(-4px);
+}
+
+.fla-root .fla-btn-ghost:hover:not(:disabled)::after {
+  transform: translateX(4px);
+}
+
+.fla-root .fla-wallet-pill {
+  border-radius: 999px;
+  font-family: var(--a-mono);
+}
+
+/* ---------- notices ---------- */
+.fla-root .fla-snapshot-banner,
+.fla-root .fla-warning-box {
+  background: none;
+  border: 0;
+  border-left: 2px solid var(--a-gold);
+  padding: 0.35rem 0 0.35rem 1rem;
+  font: 400 0.8rem/1.5 var(--a-mono);
+  color: var(--a-dim);
+}
+
+.fla-root .fla-security-box {
+  background: none;
+  border: 1px solid var(--a-line);
+}
+
+/* ---------- data ---------- */
+.fla-root .fla-table th {
+  font: 500 0.7rem/1.3 var(--a-mono);
+  color: var(--a-gold);
+  text-transform: none;
+  border-bottom: 1px solid var(--a-line);
+}
+
+.fla-root .fla-table td {
+  font-family: var(--a-mono);
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--a-line-soft);
+}
+
+.fla-root .fla-table tr:hover td {
+  background: rgba(242, 196, 109, 0.04);
+}
+
+.fla-root .fla-code-box {
+  background: #04061a;
+  border: 1px solid var(--a-line);
+}
+
+.fla-root .fla-code-box pre,
+.fla-root .fla-hash-stack,
+.fla-root .fla-kv-list {
+  font-family: var(--a-mono);
+}
+
+.fla-root .fla-card-meta a,
+.fla-root .fla-report-links a,
+.fla-root .fla-links-compact a,
+.fla-root .fla-doc-link {
+  color: var(--a-teal);
+  font-family: var(--a-mono);
+  text-underline-offset: 3px;
+}
+
+/* inputs: ruled lines, like writing in the logbook */
+.fla-root .fla-field input,
+.fla-root .fla-field select,
+.fla-root .fla-field textarea,
+.fla-root .fla-textarea {
+  background: rgba(4, 6, 26, 0.8);
+  border: 1px solid var(--a-line);
+  color: var(--a-parchment);
+  font-family: var(--a-mono);
+}
+
+.fla-root .fla-field input:focus,
+.fla-root .fla-field textarea:focus,
+.fla-root .fla-textarea:focus {
+  border-color: var(--a-gold);
+  outline: none;
+}
+
+/* stepper and timeline: a single gold thread */
+.fla-root .fla-step-num {
+  font: 400 1.4rem/1 var(--a-big);
+  color: var(--a-gold);
+  background: none;
+  border: 0;
+}
+
+.fla-root .fla-step-pill {
+  border-radius: 0;
+  background: none;
+  font-family: var(--a-mono);
+}
+
+.fla-root .fla-tl-dot {
+  background: var(--a-gold);
+  box-shadow: 0 0 12px var(--a-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fla-root * {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .fla-root .fla-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .fla-root .fla-stat {
+    padding: 0.7rem 0.7rem 0.8rem;
+  }
+
+  .fla-root .fla-stat strong {
+    font-size: 1.55rem;
+  }
+}
