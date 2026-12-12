@@ -354,3 +354,48 @@ body.nogl #bd video.on{opacity:.62}
 /* what First Light is, and the demo line */
 .hero-def{max-width:620px;margin:18px 0 0;font:400 15px/1.55 var(--mono);color:rgba(241,233,214,.78);letter-spacing:.01em}
 .demo-line{margin:14px 0 0;font:400 16px/1.5 var(--sans,inherit);color:rgba(241,233,214,.85)}
+
+/* ---- loader, refined: one centered composition, quiet progress, a ring to hold ---- */
+#loader{
+  background:radial-gradient(38% 34% at 50% 62%,rgba(242,196,109,.09),transparent 70%),var(--night);
+  gap:clamp(22px,5vh,44px);
+  justify-items:center;
+}
+.ld-row{
+  width:min(720px,88vw);
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"word word" "bar pct";
+  row-gap:18px;column-gap:14px;
+  justify-items:center;
+}
+.ld-row::before{
+  content:"Cardano DevX Hackathon 2026 · preprod";
+  grid-column:1/-1;grid-row:1;align-self:start;
+  transform:translateY(-34px);
+  font:500 11px/1.4 var(--mono);letter-spacing:.08em;color:var(--dim);text-transform:uppercase;text-align:center;
+}
+.ld-word{grid-area:word;font-size:clamp(56px,11.5vw,168px);line-height:.86;letter-spacing:-.01em}
+.ld-bar{
+  grid-area:bar;justify-self:stretch;
+  height:2px;border:0;border-radius:0;padding:0;
+  background:rgba(241,233,214,.14);
+}
+.ld-bar i{min-width:0;border-radius:0;background:var(--gold);box-shadow:0 0 12px rgba(242,196,109,.6)}
+.ld-pct{grid-area:pct;align-self:center;font:500 12px/1 var(--mono);color:var(--mut);letter-spacing:.04em}
+.ld-pct b{font-weight:600;color:var(--gold)}
+
+#hold{width:min(210px,56vw);transition:opacity .6s,transform .25s}
+#hold:focus-visible{outline:none}
+#hold:focus-visible .trk{stroke:rgba(242,196,109,.45)}
+#hold circle{stroke-width:1.5}
+#hold .trk{stroke:rgba(241,233,214,.16)}
+#hold:not([disabled])::before{
+  content:"";position:absolute;inset:5%;border-radius:50%;
+  box-shadow:0 0 0 0 rgba(242,196,109,.28);
+  animation:holdPulse 2.6s ease-out infinite;
+}
+@keyframes holdPulse{0%{box-shadow:0 0 0 0 rgba(242,196,109,.28)}70%{box-shadow:0 0 0 26px rgba(242,196,109,0)}100%{box-shadow:0 0 0 0 rgba(242,196,109,0)}}
+#hold.pressing::before{animation:none}
+.hold-txt{font:500 11.5px/1.4 var(--mono);letter-spacing:0;max-width:88%;white-space:nowrap}
+.ld-note{font-size:11px;opacity:.8}
+@media (prefers-reduced-motion:reduce){#hold::before{animation:none}}
