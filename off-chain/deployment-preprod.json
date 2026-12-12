@@ -182,5 +182,40 @@
       "publishTxHash": "c678130b7a2d0c79d2799e73b5c0e1274acd1e382f9b3d11064beca816ac7ce2",
       "claim1TxHash": "030ad6eac643c854c94a9e2e65cf5af8faaec7f0d326b3bc11c5bfc719673964"
     }
+  },
+  "x402Runs": {
+    "asteroid-demo": {
+      "missionId": "asteroid-demo",
+      "agentAddress": "addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr",
+      "payTo": "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq",
+      "briefHash": "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda",
+      "dataPriceLovelace": "1000000",
+      "verifyPriceLovelace": "1000000",
+      "dataTxHash": "0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3",
+      "verifyTxHash": "16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72",
+      "commitment": "2bd8d611e69175ab6e526f02656ae3a4f317d38d7b8cdee7a15d0ba777c76e0f"
+    },
+    "crypto-break": {
+      "missionId": "crypto-break",
+      "agentAddress": "addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr",
+      "payTo": "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq",
+      "briefHash": "94cd775880b80702d4ef8e0f7580e73b9543ddbf0e118d847946798579a31c4d",
+      "dataPriceLovelace": "1000000",
+      "verifyPriceLovelace": "1000000",
+      "dataTxHash": "0cec3e12780ad7d25a5be4d8c9f1296cd8a82c1c48f7e2e4d8b9dbda6db16d59",
+      "verifyTxHash": "2ca9d905dfe9796fb74ca7b9c046a05748d17c066d7bd7f616420f52e839559a",
+      "commitment": "6cb86bf92986aaa736ea287cdf36ec46f9e6b298b7cae4733d7c7da7bbafdb09"
+    },
+    "antibiotic-demo": {
+      "missionId": "antibiotic-demo",
+      "agentAddress": "addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr",
+      "payTo": "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq",
+      "briefHash": "6ac91ef82a262dbfd8803f06e8654ea625a31737c7fb72cc1a1190c359a2cc37",
+      "dataPriceLovelace": "1000000",
+      "verifyPriceLovelace": "1000000",
+      "dataTxHash": "5b5cfdd8a0ae64c8b67bc22cd380bc51b4284d194d4da7d1bf4f9899b16f84ab",
+      "verifyTxHash": "4083389f6898c806758da0e95ec91cb437e92f419c16d1e22cd5a08e11c2e551",
+      "commitment": "13007d5fa160f07d7d952946f0600c1e160044ebba65cde850cfd090f0203eb6"
+    }
   }
 }

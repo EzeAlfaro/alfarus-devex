@@ -1,0 +1,12 @@
+agent addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr
+mission crypto-break
+brief  Break the hash before an attacker does  (blake2b_256 94cd775880b80702…, compare with the shard datum)
+data   received  (paid, tx 0cec3e12780ad7d25a5be4d8c9f1296cd8a82c1c48f7e2e4d8b9dbda6db16d59)
+search 1 candidate contribution(s)
+       {"first":"66697273742d6c696768742d32383337","second":"66697273742d6c696768742d34363430"}
+verify valid: collision: both digests start with b6215d  (paid, tx 2ca9d905dfe9796fb74ca7b9c046a05748d17c066d7bd7f616420f52e839559a)
+
+Seal it with First Light (commit now, reveal later):
+  report      crypto-break|66697273742d6c696768742d32383337|66697273742d6c696768742d34363430|b6215d
+  salt        b22d09978cbc2aeb6fa0c28ecda1ee7ba21958a899952c6556a0948e17175f72   (keep it secret until reveal)
+  commitment  6cb86bf92986aaa736ea287cdf36ec46f9e6b298b7cae4733d7c7da7bbafdb09

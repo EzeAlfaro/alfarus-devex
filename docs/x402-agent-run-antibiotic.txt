@@ -1,0 +1,12 @@
+agent addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr
+mission antibiotic-demo
+brief  Find a hit against resistant Acinetobacter  (blake2b_256 6ac91ef82a262dbf…, compare with the shard datum)
+data   received  (paid, tx 5b5cfdd8a0ae64c8b67bc22cd380bc51b4284d194d4da7d1bf4f9899b16f84ab)
+search 9 candidate contribution(s)
+       {"compound":"AB-2039","mic":2}
+verify valid: hit: potent, selective and drug-like  (paid, tx 4083389f6898c806758da0e95ec91cb437e92f419c16d1e22cd5a08e11c2e551)
+
+Seal it with First Light (commit now, reveal later):
+  report      antibiotic-demo|AB-2039|MIC=2|SI=115.62
+  salt        5ff9cd0b70f9647950ec18ebdba361ba6c2c85153188d32bb4c1d9b708f70691   (keep it secret until reveal)
+  commitment  13007d5fa160f07d7d952946f0600c1e160044ebba65cde850cfd090f0203eb6

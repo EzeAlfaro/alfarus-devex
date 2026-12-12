@@ -133,6 +133,29 @@
 | `GET /missions/asteroid-demo/data` | `1 ADA` (`1_000_000` lovelace) | 12 archive frames (`8` candidate detections) | [`0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3`](https://preprod.cardanoscan.io/transaction/0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3) |
 | `POST /missions/asteroid-demo/verify` | `1 ADA` (`1_000_000` lovelace) | `valid: true` (`2026-FL4` track match) | [`16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72`](https://preprod.cardanoscan.io/transaction/16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72) |
 
+### Corrida `crypto-break`
+
+- **Mission Brief Fingerprint (`blake2b_256`):** `94cd775880b80702d4ef8e0f7580e73b9543ddbf0e118d847946798579a31c4d`
+- **Sanitized Agent Run Output:** [`docs/x402-agent-run-crypto-break.txt`](x402-agent-run-crypto-break.txt)
+- **Collision Verified:** `"first-light-2837"` (`66697273742d6c696768742d32383337`) vs `"first-light-4640"` (`66697273742d6c696768742d34363430`), prefix `b6215d`
+- **Generated Seal Commitment:** `6cb86bf92986aaa736ea287cdf36ec46f9e6b298b7cae4733d7c7da7bbafdb09`
+
+| Endpoint | Price Paid | Result | Transaction Hash (Cardanoscan Preprod) |
+|---|---|---|---|
+| `GET /missions/crypto-break/data` | `1 ADA` (`1_000_000` lovelace) | Challenge parameters (`prefixBytes = 3`) | [`0cec3e12780ad7d25a5be4d8c9f1296cd8a82c1c48f7e2e4d8b9dbda6db16d59`](https://preprod.cardanoscan.io/transaction/0cec3e12780ad7d25a5be4d8c9f1296cd8a82c1c48f7e2e4d8b9dbda6db16d59) |
+| `POST /missions/crypto-break/verify` | `1 ADA` (`1_000_000` lovelace) | `valid: true` (`prefix = b6215d`) | [`2ca9d905dfe9796fb74ca7b9c046a05748d17c066d7bd7f616420f52e839559a`](https://preprod.cardanoscan.io/transaction/2ca9d905dfe9796fb74ca7b9c046a05748d17c066d7bd7f616420f52e839559a) |
+
+### Corrida `antibiotic-demo`
+
+- **Mission Brief Fingerprint (`blake2b_256`):** `6ac91ef82a262dbfd8803f06e8654ea625a31737c7fb72cc1a1190c359a2cc37`
+- **Sanitized Agent Run Output:** [`docs/x402-agent-run-antibiotic.txt`](x402-agent-run-antibiotic.txt)
+- **Generated Seal Commitment (`AB-2039`, `MIC=2`, `SI=115.62`):** `13007d5fa160f07d7d952946f0600c1e160044ebba65cde850cfd090f0203eb6`
+
+| Endpoint | Price Paid | Result | Transaction Hash (Cardanoscan Preprod) |
+|---|---|---|---|
+| `GET /missions/antibiotic-demo/data` | `1 ADA` (`1_000_000` lovelace) | 40 compounds screen (`9` potent candidates) | [`5b5cfdd8a0ae64c8b67bc22cd380bc51b4284d194d4da7d1bf4f9899b16f84ab`](https://preprod.cardanoscan.io/transaction/5b5cfdd8a0ae64c8b67bc22cd380bc51b4284d194d4da7d1bf4f9899b16f84ab) |
+| `POST /missions/antibiotic-demo/verify` | `1 ADA` (`1_000_000` lovelace) | `valid: true` (`AB-2039` potent, selective & drug-like) | [`4083389f6898c806758da0e95ec91cb437e92f419c16d1e22cd5a08e11c2e551`](https://preprod.cardanoscan.io/transaction/4083389f6898c806758da0e95ec91cb437e92f419c16d1e22cd5a08e11c2e551) |
+
 ---
 
 ## 6. Limitaciones conocidas
