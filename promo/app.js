@@ -93,7 +93,7 @@ const CONTRACTS = [
   ['Mission pool (antibiotic-demo)', 'addr', 'addr_test1wpuzhu4snfgkjhrlldtrm4djr60lgzepecel07vd3dnqdeq5xkadn'],
   ['Economic Settings (fee 2.5 %)', 'addr', 'addr_test1wq3ygyqx2qctpfgmx60kfjk34yvxc7qt2p9f3ueg9kfvasgndhgpf'],
   ['Emergency Settings (guardian pause)', 'addr', 'addr_test1wqz66qzlcdg7m87ak3d7e4p2k4ejwcyc0p4tmxsdyk25zgcupadct'],
-  ['Test protocol (demo)', 'addr', 'addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr']
+  ['Test contract (demo)', 'addr', 'addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr']
 ];
 
 /* ------------------------------------------------------------------ copy */
@@ -140,8 +140,8 @@ const SC = [
   { id: 'alarm', h_es: 'First Light es la alarma.', lab_es: 'Un bug bounty escrito como contrato.', shape: 'vault', col: 'red', col2: 'gold', mix: 0.4, act: 'a1', secs: 20, h: 'First Light is the alarm.', lab: 'A bug bounty, written as a contract.',
     clipNote: 'A red emergency lever in a silent vault.', extra: 'steps',
     rows: [{ k: 'ok', l: 'Vault created: 200 ADA, tiers 20 / 50 / 100 ADA', h: T.program }, { k: 'ok', l: 'Economic Settings: 2.5 % protocol fee', h: T.econ }],
-    en: 'cardano-init projects ship an emergency switch, but no alarm. First Light is the alarm: an open protocol on Cardano, a bug bounty written as a contract. The project locks the reward in a vault. Whoever finds a critical bug proves it first, the protocol freezes, and the contract pays. Our demo protects a small test protocol on preprod, with a bug planted on purpose.',
-    es: 'Los proyectos de cardano-init traen un interruptor de emergencia, pero no una alarma. First Light es la alarma: un protocolo abierto en Cardano, un bug bounty escrito como contrato. El proyecto deja la recompensa en una bóveda. Quien encuentra un bug crítico lo prueba primero, el protocolo se congela y el contrato paga. La demo protege un protocolo de prueba en preprod, con un bug puesto a propósito.' },
+    en: 'cardano-init projects ship an emergency switch, but no alarm. First Light is the alarm: an open protocol on Cardano, a bug bounty written as a contract. The project locks the reward in a vault. Whoever finds a critical bug proves it first, the protocol freezes, and the contract pays. Our demo protects a test contract on preprod that should obey only its owner. The planted bug: it obeys anyone who signs, like a lock that opens with any key.',
+    es: 'Los proyectos de cardano-init traen un interruptor de emergencia, pero no una alarma. First Light es la alarma: un protocolo abierto en Cardano, un bug bounty escrito como contrato. El proyecto deja la recompensa en una bóveda. Quien encuentra un bug crítico lo prueba primero, el protocolo se congela y el contrato paga. La demo protege un contrato de prueba en preprod que solo debería obedecer a su dueño. El bug, puesto a propósito: obedece a cualquiera que firme, como una cerradura que abre con cualquier llave.' },
   { id: 'seal', h_es: '1 · Sellar', lab_es: 'El slot prueba quién llegó primero.', shape: 'seal', art: 'seal', ar: 1, col: 'wax', col2: 'gold', act: 'a1', secs: 15, h: '1 · Seal', lab: 'The slot proves who was first.',
     rows: [{ k: 'ok', l: 'Commit: only blake2b_256(report ‖ salt), with a deposit', h: T.commit }],
     en: 'One: seal. The hunter, person or AI agent, posts only a hash of the report and a secret salt, with a deposit. The slot proves who was first. The exploit stays private.',
@@ -157,17 +157,17 @@ const SC = [
     es: 'Dos: congelar. Los guardianes, una multifirma de contracts-library, pausan el protocolo: el gift card del template, sin cambios. Canje: rechazado.' },
   { id: 'paid', h_es: '3 · Revelar. 4 · Cobrar.', shape: 'coin', col: 'gold', col2: 'green', act: 'a1', secs: 14, h: '3 · Reveal. 4 · Get paid.', extra: 'paid',
     rows: [{ k: 'ok', l: 'Reveal: the contract checks the report against the seal', h: T.reveal }, { k: 'ok', l: 'Accept: hunter and treasury paid in one transaction', h: T.accept }],
-    en: 'Three: reveal. The contract checks the report against the seal. Four: get paid, hunter and fee in one transaction. If the committee stays silent, the hunter claims the base tier alone. In the demo, the hunter took 100 ADA.',
-    es: 'Tres: revelar. El contrato compara el reporte con el sello. Cuatro: cobrar, cazador y comisión en una sola transacción. Si el comité no responde, el cazador cobra el nivel base solo. En la demo, el cazador se llevó 100 ADA.' },
+    en: 'Three: reveal. The contract checks the report against the seal. Four: get paid, hunter and fee in one transaction. If the committee stays silent, the hunter claims the base tier alone. In the demo, whoever found the any-key lock took 100 ADA.',
+    es: 'Tres: revelar. El contrato compara el reporte con el sello. Cuatro: cobrar, cazador y comisión en una sola transacción. Si el comité no responde, el cazador cobra el nivel base solo. En la demo, quien encontró la cerradura que abre con cualquier llave se llevó 100 ADA.' },
   { id: 'breaker', h_es: 'Si la prueba es matemática, no hace falta guardián.', lab_es: 'Demo: colisión de 2 bytes, preprod.', shape: 'alive', col: 'red', col2: 'orange', act: 'a1', secs: 14, h: 'When the proof is math, no guardian is needed.', lab: 'Demo: 2-byte collision, preprod.',
     clipNote: 'A gold ALIVE coin cracks and shatters.', extra: 'lab', tall: true,
     rows: [
       { k: 'ok', l: 'Breaker armed: +1 ALIVE', h: T.arm },
-      { k: 'ok', l: 'Test protocol runs, showing ALIVE and the quantum canary', h: T.move },
+      { k: 'ok', l: 'Test contract obeys a command, showing ALIVE and the quantum canary', h: T.move },
       { k: 'ok', l: 'Collision proof burns ALIVE', h: T.brk },
-      { k: 'no', l: 'Test protocol after the burn', n: 'ALIVE no longer exists' }],
-    en: 'When the proof is math, no guardian is needed: a hash collision burns the ALIVE token, and everything that depends on it freezes. Our test protocol listens too: once ALIVE burns, or its quantum canary dies, it stops.',
-    es: 'Cuando la prueba es matemática, no hace falta guardián: una colisión de hash quema el token ALIVE y todo lo que depende de él se congela. Nuestro protocolo de prueba también escucha: cuando ALIVE se quema, o muere su canario cuántico, se detiene.' },
+      { k: 'no', l: 'Test contract after the burn', n: 'ALIVE no longer exists' }],
+    en: 'When the proof is math, no guardian is needed: a hash collision burns the ALIVE token, and everything that depends on it freezes. Our test contract listens too: once ALIVE burns, or its quantum canary dies, nobody can use it, not even with the right key.',
+    es: 'Cuando la prueba es matemática, no hace falta guardián: una colisión de hash quema el token ALIVE y todo lo que depende de él se congela. Nuestro contrato de prueba también escucha: cuando ALIVE se quema, o muere su canario cuántico, nadie lo puede usar, ni con la llave correcta.' },
   { id: 'missions', h_es: 'No termina ahí.', shape: 'globe', col: 'cyan', col2: 'green', act: 'a2', secs: 12, h: "It doesn't end there.", extra: 'ex3', lab: 'Three missions, live on preprod.', lab_es: 'Tres misiones, en vivo en preprod.',
     sky: { lo: [0.1, 0.45, 0.8], hi: [0.1, 0.2, 0.5], a: 0.4 },
     en: "But it doesn't end there: the same contract runs missions, public calls with money behind them. Break a hash before an attacker does, find an asteroid in old archives, screen for an antibiotic.",
