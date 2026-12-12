@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, Download, KeyRound, ShieldCheck } from "lucide-react";
 import { computeCommitmentHex, formatCountdown, randomSaltHex } from "../../lib/cardano";
-import type { AppChainState } from "../chainData";
+import { PREPROD_DEPLOY, type AppChainState } from "../chainData";
 import type { AppRole } from "../cip30";
 import { addLocalReport, type LocalReportEntry } from "../localReports";
 
@@ -57,10 +57,12 @@ export function SubmitReportView({ chain, initialProgramId, role, onSubmitted }:
 
   const cliCommitCmd = useMemo(() => {
     if (selectedProgram.kind === "bounty") {
+      const file = `first-light-seal-${hashes.commitmentHex ? hashes.commitmentHex.slice(0, 12) : "<id>"}.json`;
       return [
-        "cd off-chain && npx tsx src/hunter.ts commit \\",
-        `  --commitment ${hashes.commitmentHex || "<commitment>"} \\`,
-        `  --program ${selectedProgram.policyId}`,
+        "# 1. Download the seal backup below and move it into off-chain/",
+        "# 2. Seal it on-chain with your wallet (MNEMONIC in off-chain/.env):",
+        `cd off-chain && npx tsx src/hunter-agent.ts commit --backup ${file}`,
+        "# Add --stage to only compute and save it locally, without a transaction.",
       ].join("\n");
     }
     return [
@@ -76,6 +78,7 @@ export function SubmitReportView({ chain, initialProgramId, role, onSubmitted }:
       schema: "first-light/hunter-seal-backup/v1",
       warning: "KEEP THIS FILE SAFE. Without the exact reportText and saltHex you cannot reveal on-chain.",
       programId: selectedProgram.id,
+      programIdHex: selectedProgram.kind === "bounty" ? PREPROD_DEPLOY.roverProgram.programId : undefined,
       programTitle: selectedProgram.title,
       title,
       reportText,

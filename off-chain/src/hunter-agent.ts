@@ -91,8 +91,13 @@ export async function createHunterCommit(params: {
   hunterVkh?: string;
   storeDir?: string;
   submitOnChain?: boolean;
+  /** Reuse a salt chosen elsewhere (the web app), so the commitment matches. */
+  saltHex?: string;
 }): Promise<{ record: CommitRecord; filePath: string }> {
-  const saltHex = randomBytes(32).toString("hex");
+  const saltHex = (params.saltHex ?? randomBytes(32).toString("hex")).trim().toLowerCase().replace(/^0x/, "");
+  if (!saltHex || saltHex.length % 2 !== 0 || !/^[0-9a-f]+$/.test(saltHex)) {
+    throw new Error("salt must be an even-length hex string");
+  }
   const reportDigest = computeReportDigest(params.reportPayload);
   const commitmentHash = computeCommitmentHash(params.reportPayload, saltHex);
   const commitId = `commit-${commitmentHash.slice(0, 12)}`;
@@ -370,19 +375,37 @@ async function runCli(): Promise<void> {
   switch (command) {
     case "commit": {
       const deployed = loadFirstLightDeployment();
-      const programId = flags.program ?? flags.vault ?? deployed?.program.programId ?? "00".repeat(28);
-      const rawReport = flags.report;
-      if (!rawReport) {
-        throw new Error("Usage: hunter commit --program <hexId> --report <text|@file>");
+      // --backup <file.json>: the seal backup downloaded from the web app
+      // (reportText + saltHex + programIdHex), so the on-chain commitment is
+      // exactly the one the app showed.
+      let backup: { reportText?: string; saltHex?: string; programIdHex?: string; commitmentHex?: string } = {};
+      if (flags.backup) {
+        const backupPath = resolve(process.cwd(), flags.backup);
+        if (!existsSync(backupPath)) {
+          throw new Error(`Backup file not found: ${backupPath}`);
+        }
+        backup = JSON.parse(readFileSync(backupPath, "utf-8"));
       }
-      const reportPayload = readReportInput(rawReport);
+      const programId =
+        flags.program ?? flags.vault ?? backup.programIdHex ?? deployed?.program.programId ?? "00".repeat(28);
+      const rawReport = flags.report;
+      if (!rawReport && backup.reportText === undefined) {
+        throw new Error(
+          "Usage: hunter commit --backup <seal-backup.json> | --program <hexId> --report <text|@file> [--salt <hex>]",
+        );
+      }
+      const reportPayload = rawReport ? readReportInput(rawReport) : backup.reportText!;
       const { record, filePath } = await createHunterCommit({
         programId,
         reportPayload,
         severityClaim: Number(flags.severity ?? "0"),
         hunterAddress: flags.hunter,
         submitOnChain: flags.stage !== "true",
+        saltHex: flags.salt ?? backup.saltHex,
       });
+      if (backup.commitmentHex && backup.commitmentHex !== record.commitmentHash) {
+        throw new Error("Commitment differs from the backup file: the report or salt was changed");
+      }
       console.log("[First Light Hunter Agent] Commit generated");
       console.log(`  commitId:       ${record.commitId}`);
       console.log(`  programId:      ${record.programId}`);

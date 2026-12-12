@@ -2,7 +2,7 @@
 
 First Light is a new project started during the Cardano DevX Hackathon 2026.
 This file identifies every open-source or pre-existing component it uses, so
-that only the new functionality is judged. Each component keeps its own
+that the new work is easy to tell apart from what already existed. Each component keeps its own
 license.
 
 ## Pre-existing code in this repository

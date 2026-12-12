@@ -124,7 +124,7 @@ export function AboutView() {
             { label: "Protocol Specification (spec/first-light.md)", url: `${REPO}/blob/main/spec/first-light.md` },
             { label: "Contract ABI (spec/first-light-abi.md)", url: `${REPO}/blob/main/spec/first-light-abi.md` },
             { label: "Mission Brief Schema (spec/mission-brief.md)", url: `${REPO}/blob/main/spec/mission-brief.md` },
-            { label: "Project README & Judges Guide (README.md)", url: `${REPO}/blob/main/README.md` },
+            { label: "Project README (README.md)", url: `${REPO}/blob/main/README.md` },
             { label: "Preprod Deploy Ledger (docs/DEPLOY-PREPROD.md)", url: `${REPO}/blob/main/docs/DEPLOY-PREPROD.md` },
             { label: "x402 Cardano Gateway (x402/README.md)", url: `${REPO}/blob/main/x402/README.md` },
           ].map((d) => (

@@ -9,7 +9,7 @@
 ## Parte 1 — Pitch Central (3:45 min)
 
 ### [0:00 – 0:30] Apertura — El Anagrama de Galileo (Slide 1)
-> "En 1610, Galileo Galilei vio algo que nadie más había visto: las fases de Venus. Si publicaba antes de comprobarlo, le robaban el crédito; si esperaba, otro se le adelantaba.
+> "En 1610, Galileo Galilei vio algo que nadie más había visto: Saturno con dos "orejas", como un planeta triple. Si publicaba antes de comprobarlo, le robaban el crédito; si esperaba, otro se le adelantaba.
 >
 > Entonces inventó el primer **commit-reveal** de la historia: publicó un anagrama cifrado en latín y, meses después, reveló las mismas letras ordenadas para probar que él lo había visto primero.
 >
@@ -32,7 +32,7 @@
 ### [1:15 – 1:55] Arquitectura Dual & Autoauditoría de Seguridad (Slides 3 y 4)
 > "Separamos las reglas en dos `Settings` de `ContractsLibrary`: una **Económica** con 24 horas de demora para fee (2,5 %) y tesoro, y otra de **Emergencia** con demora cero y ventana máxima de una hora que vence sola para que ningún quórum caído congele el protocolo para siempre.
 >
-> Autoauditamos nuestros propios validadores y cerramos **cinco agujeros críticos** —rechazo tardío, carrera al cerrar la bóveda, tiers descendentes, bandera `BROKEN` esquivable y timestamps anchos— cada uno cubierto por su test de ataque fallido dentro de nuestros **165 tests automatizados** (105 en Aiken + 34 off-chain con Yaci DevKit end-to-end + 26 en `x402`)."
+> Autoauditamos nuestros propios validadores y cerramos **cinco agujeros críticos** —rechazo tardío, carrera al cerrar la bóveda, tiers descendentes, bandera `BROKEN` esquivable y timestamps anchos— cada uno cubierto por su test de ataque fallido dentro de nuestros **163 tests automatizados** (105 en Aiken + 32 off-chain + 26 en `x402`), más 2 suites end-to-end sobre una devnet local de Yaci DevKit."
 
 ---
 
@@ -53,7 +53,7 @@
 ### [3:15 – 3:45] Revolución Agéntica, Cardano 2030 y Cierre (Slides 8, 9 y 10)
 > "Hace poco vimos a agentes coordinados portar un juego entero sin premio de por medio. Ante el cambio de paradigma de la revolución agéntica en el trabajo, First Light transforma seguridad, ciencia y medicina en una economía abierta donde humanos y agentes cobran por **pruebas verificadas**, no por permiso ni horas.
 >
-> Todo funciona hoy en Preprod con app estilo Immunefi en **`first-light-2wa.pages.dev/app/`**, proxy vivo a Koios, wallet Lace y feedback completo de DevEx.
+> Todo funciona hoy en Preprod con app estilo Immunefi en **`first-light-2wa.pages.dev/app/`**, proxy vivo a Koios, conexión con Lace para detectar el rol (por ahora las transacciones se firman con el CLI off-chain) y feedback completo de DevEx.
 >
 > Galileo tuvo que esconder lo que vio. El enjambre ya no. Muchas gracias."
 
