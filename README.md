@@ -20,7 +20,7 @@
 <p align="center">
   <a href="https://first-light-2wa.pages.dev"><b>The story</b></a> ·
   <a href="https://first-light-2wa.pages.dev/app/"><b>The app</b></a> ·
-  <a href="https://first-light-2wa.pages.dev"><b>Trailer</b></a> ·
+  <a href="https://www.youtube.com/watch?v=mM0G7MgYArc"><b>Trailer</b></a> ·
   <a href="docs/FIRST_LIGHT_PITCH.pdf"><b>Pitch deck</b></a> ·
   <a href="spec/first-light.md"><b>Spec</b></a>
 </p>
@@ -263,7 +263,7 @@ What we hit with `cardano-init`, contracts-library and the stack:
 
 ## Pitch and trailer
 
-- Trailer: [https://first-light-2wa.pages.dev](https://first-light-2wa.pages.dev)
+- Trailer (3 min): [https://www.youtube.com/watch?v=mM0G7MgYArc](https://www.youtube.com/watch?v=mM0G7MgYArc)
 - Deck: [`docs/FIRST_LIGHT_PITCH.pdf`](docs/FIRST_LIGHT_PITCH.pdf)
 - Script: [`docs/PITCH_SCRIPT.md`](docs/PITCH_SCRIPT.md)
 
