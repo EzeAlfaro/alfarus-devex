@@ -104,7 +104,7 @@ const UI = {
     trailerNav: 'Trailer', trailerBtn: 'Watch trailer', trailerTitle: 'First Light · Official Trailer', close: 'Close',
     trailerNote: 'Ambient score paused while the trailer plays.', openYt: 'Open on YouTube',
     txNote: 'Live on-chain data from Cardano preprod · Stay right here.', openScan: 'Open in Cardanoscan',
-    copy: 'Copy', copied: 'Copied', loadingChain: 'Querying Cardano preprod via Koios…',
+    copy: 'Copy', copied: 'Copied', loadingChain: 'Querying Cardano preprod via Koios…', backTop: '↑ Back to top',
     note: 'Sound makes it more immersive. You can turn it off at any time.', vol: 'Volume',
     def: 'An open protocol on Cardano that pays whoever proves a bug or a discovery first. In astronomy, first light is the first image a new telescope captures.',
     demo: 'We present a web app that shows the protocol working on Cardano preprod.', lang: 'ES', langAria: 'Cambiar a español',
@@ -113,7 +113,7 @@ const UI = {
     trailerNav: 'Tráiler', trailerBtn: 'Ver tráiler', trailerTitle: 'First Light · Tráiler oficial', close: 'Cerrar',
     trailerNote: 'Música de fondo en pausa mientras reproducís el tráiler.', openYt: 'Abrir en YouTube',
     txNote: 'Datos en vivo de Cardano preprod · Seguís dentro de la web.', openScan: 'Abrir en Cardanoscan',
-    copy: 'Copiar', copied: 'Copiado', loadingChain: 'Consultando Cardano preprod vía Koios…',
+    copy: 'Copiar', copied: 'Copiado', loadingChain: 'Consultando Cardano preprod vía Koios…', backTop: '↑ Volver arriba',
     note: 'El sonido la hace más inmersiva. Lo podés apagar cuando quieras.', vol: 'Volumen',
     def: 'Un protocolo abierto en Cardano que le paga a quien prueba primero un bug o un descubrimiento. En astronomía, first light es la primera imagen que capta un telescopio nuevo.',
     demo: 'Presentamos una webapp que muestra el protocolo funcionando en Cardano preprod.', lang: 'EN', langAria: 'Switch to English',
@@ -320,7 +320,7 @@ const EXTRA = {
       <a class="pill" href="${esc(FRONT_URL || REPO + '/tree/main/frontend')}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg>${FRONT_URL ? 'Open the prototype' : 'Run the dashboard'}</a>
       <button class="pill ghost" type="button" id="btn-trailer-fin"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg><span data-ui="trailerBtn"></span></button>
       <a class="pill ghost" href="${REPO}" target="_blank" rel="noopener">Code on GitHub</a>
-      <button class="pill ghost" type="button" id="btn-film2">Play the film again</button>
+      <button class="pill ghost" type="button" id="btn-top" data-ui="backTop">↑ Back to top</button>
     </div>
     <p class="live rv" id="live"><i></i><span id="live-t"></span></p>
     <p class="author rv">Created by <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Ezequiel Alfaro</a> · Team Alfarus · Crafted in Argentina ${AR_FLAG} with mate 🧉 · Cardano DevX Hackathon 2026</p>
@@ -1256,7 +1256,7 @@ q('#btn-film').addEventListener('click', filmBtn);
 q('#btn-film3').addEventListener('click', () => startFilm(0));
 q('#btn-scroll').addEventListener('click', () => { if (film) stopFilm(); goTo(1, 1.4); });
 addEventListener('scroll', () => { D.body.classList.toggle('scrolled', scrollY > 60); }, { passive: true });
-q('#btn-film2').addEventListener('click', () => startFilm(0));
+q('#btn-top').addEventListener('click', () => { if (film) stopFilm(); goTo(0, 1.4); });
 let trailerOpen = false, trailerWasSoundOn = false, trailerLastFocus = null;
 function openTrailer() {
   if (trailerOpen) return;
