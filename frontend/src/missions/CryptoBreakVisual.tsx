@@ -83,7 +83,7 @@ export function CryptoBreakVisual() {
           >
             <ShieldAlert size={14} className="flm-gold-text" />
             <span>
-              <strong>same proof</strong>
+              <strong>same kind of proof</strong>
               <small className="flm-mono">x402 verified ({record.x402.verifyTxHash.slice(0, 8)}…)</small>
             </span>
           </a>
@@ -120,7 +120,9 @@ export function CryptoBreakVisual() {
         </div>
 
         <p className="flm-conseq-note">
-          Same proof locks every downstream listener, while{" "}
+          Preprod <code>ALIVE</code> was burned earlier with a 2-byte collision (<code>first-light-breaker-…</code>);{" "}
+          the breaker accepts this proof too (on-chain test{" "}
+          <code>x402_mission_proof_is_a_breaker_proof</code>), while{" "}
           <a href={cardanoscanTx(record.claim1TxHash)} target="_blank" rel="noreferrer" className="flm-teal-text">
             claim tx {record.claim1TxHash.slice(0, 12)}… ↗
           </a>{" "}
