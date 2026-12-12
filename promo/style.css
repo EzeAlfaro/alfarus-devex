@@ -421,3 +421,30 @@ body.modal-open .wave i{animation:none;height:3px}
 .tr-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;font:400 12px/1.4 var(--mono);color:var(--mut)}
 .tr-ext{color:var(--gold);text-decoration:none;border-bottom:1px solid rgba(242,196,109,.35);padding-bottom:1px}
 .tr-ext:hover{border-color:var(--gold)}
+
+/* ---- Argentine flag badge + on-chain proof inspector modal ---- */
+.ar-flag{display:inline-block;vertical-align:-1.5px;margin:0 3px;border-radius:2px;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+body.tx-open{overflow:hidden}
+#tx-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:clamp(16px,4vw,40px);background:rgba(4,7,24,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);opacity:0;transition:opacity .24s ease}
+#tx-modal[hidden]{display:none}
+#tx-modal.open{opacity:1}
+#tx-modal.open .tr-box{transform:none}
+.tx-box{width:min(740px,100%)}
+.tx-body{background:rgba(10,15,44,.92);border:1px solid rgba(242,196,109,.3);border-radius:14px;padding:clamp(16px,3vw,24px);display:grid;gap:16px;max-height:70svh;overflow:auto;box-shadow:0 28px 80px rgba(0,0,0,.7)}
+.tx-hash-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tx-hash-row code{font:400 12.5px/1.5 var(--mono);color:var(--gold);word-break:break-all}
+.tx-copy{flex-shrink:0;padding:4px 6px;min-height:32px;font-size:12px}
+.tx-loading,.tx-fallback{margin:0;font:400 13px/1.5 var(--mono);color:var(--mut)}
+.tx-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tx-badge{font:500 11.5px/1 var(--mono);padding:6px 10px;border-radius:999px;border:1px solid rgba(242,196,109,.35);color:var(--gold);background:rgba(242,196,109,.08)}
+.tx-badge.ok{border-color:rgba(143,227,181,.45);color:#8fe3b5;background:rgba(143,227,181,.1)}
+.tx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.tx-grid div{background:rgba(255,255,255,.03);border:1px solid rgba(242,196,109,.16);border-radius:10px;padding:10px 12px}
+.tx-grid span{display:block;font:400 11px/1.3 var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.tx-grid b{display:block;margin-top:4px;font:500 13.5px/1.3 var(--mono);color:var(--ink)}
+.tx-list{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:6px;font:400 12px/1.4 var(--mono)}
+.tx-list-h{color:var(--dim);text-transform:uppercase;font-size:11px;letter-spacing:.05em;margin-bottom:2px}
+.tx-item{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed rgba(241,233,214,.1)}
+.tx-item:last-child{border-bottom:0}
+.tx-item span{color:var(--mut)}
+.tx-item b{color:var(--gold);font-weight:500}

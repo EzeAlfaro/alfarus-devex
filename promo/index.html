@@ -35,7 +35,7 @@
 <header id="top">
   <a class="logo" href="#hero" aria-label="First Light, back to the start"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="7"/><ellipse cx="20" cy="20" rx="17" ry="5" transform="rotate(-18 20 20)"/></svg><span>First Light</span></a>
   <nav>
-    <a class="bk" id="btn-app" href="/app/" aria-label="Open the First Light App"><span class="br">[</span><span id="app-label">App</span><span class="br">]</span></a>
+    <a class="bk" id="btn-app" href="/app/" target="_blank" rel="noopener" aria-label="Open the First Light App"><span class="br">[</span><span id="app-label">App</span><span class="br">]</span></a>
     <button type="button" class="bk" id="btn-trailer" aria-haspopup="dialog" aria-controls="trailer-modal"><span class="br">[</span><span id="trailer-label" data-ui="trailerNav">Trailer</span><span class="br">]</span></button>
     <button type="button" class="bk" id="btn-film"><span class="br">[</span><span id="film-label">Play the film</span><span class="br">]</span></button>
     <button type="button" class="bk" id="btn-lang" aria-label="Cambiar a español"><span class="br">[</span><span id="lang-label">ES</span><span class="br">]</span></button>
@@ -60,6 +60,20 @@
     <div class="tr-foot">
       <span class="tr-note" data-ui="trailerNote">Ambient score paused while the trailer plays.</span>
       <a class="tr-ext" href="https://youtu.be/mM0G7MgYArc" target="_blank" rel="noopener"><span data-ui="openYt">Open on YouTube</span> ↗</a>
+    </div>
+  </div>
+</div>
+
+<div id="tx-modal" role="dialog" aria-modal="true" aria-labelledby="tx-title" hidden>
+  <div class="tr-box tx-box">
+    <div class="tr-head">
+      <span class="tr-title" id="tx-title">Cardano Preprod · Live proof</span>
+      <button type="button" class="bk tr-close" id="btn-tx-close" aria-label="Close inspector"><span class="br">[</span><span data-ui="close">Close</span><span class="br">]</span></button>
+    </div>
+    <div class="tx-body" id="tx-body"></div>
+    <div class="tr-foot">
+      <span class="tr-note" data-ui="txNote">Live on-chain data from Cardano preprod · Stay right here.</span>
+      <a class="tr-ext" id="tx-ext" href="#" target="_blank" rel="noopener" data-external="1"><span data-ui="openScan">Open in Cardanoscan</span> ↗</a>
     </div>
   </div>
 </div>

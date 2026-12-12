@@ -15,7 +15,8 @@ const TX = (h) => 'https://preprod.cardanoscan.io/transaction/' + h;
 const AD = (a) => 'https://preprod.cardanoscan.io/address/' + a;
 const POL = (p) => 'https://preprod.cardanoscan.io/tokenPolicy/' + p;
 // On the public site Koios is reached through a same-origin proxy (Koios sends no CORS header for it).
-const KOIOS = (location.hostname.endsWith('.pages.dev') ? '/api/koios' : 'https://preprod.koios.rest/api/v1') + '/tx_status';
+const KOIOS_BASE = location.hostname.endsWith('.pages.dev') ? '/api/koios' : 'https://preprod.koios.rest/api/v1';
+const KOIOS = KOIOS_BASE + '/tx_status';
 // Exact bytes of x402/missions/asteroid-demo.json (its blake2b_256 is the brief hash in the shard datum).
 const BRIEF_B64 = 'ewogICJzY2hlbWEiOiAiZmlyc3QtbGlnaHQvbWlzc2lvbi1icmllZi92MSIsCiAgImlkIjogImFzdGVyb2lkLWRlbW8iLAogICJ0aXRsZSI6ICJGaW5kIDIwMjYtRkw0IGluIHRoZSBhcmNoaXZlcyIsCiAgImNhdGVnb3J5IjogInBsYW5ldGFyeS1kZWZlbnNlIiwKICAic3VtbWFyeSI6ICJBIHNpbXVsYXRlZCBuZWFyLUVhcnRoIG9iamVjdCwgMjAyNi1GTDQsIGhhcyBhIHBvc3NpYmxlIGltcGFjdC4gUHJlLWRpc2NvdmVyeSBpbWFnZXMgcmVmaW5lIGl0cyBvcmJpdC4gRXZlcnkgYXJjaGl2YWwgZnJhbWUgd2hlcmUgdGhlIG9iamVjdCBhcHBlYXJzIGNvdW50cy4iLAogICJvcmdhbml6ZXIiOiB7ICJuYW1lIjogIkFsZmFydXMgKGRlbW8pIiwgImNvbnRhY3QiOiAiaHR0cHM6Ly9naXRodWIuY29tL0V6ZUFsZmFyby9hbGZhcnVzLWRldmV4IiB9LAogICJ1bml0IjogewogICAgImRlc2NyaXB0aW9uIjogIm9uZSBhcmNoaXZhbCBmcmFtZSB3aGVyZSAyMDI2LUZMNCBhcHBlYXJzIiwKICAgICJmb3JtYXQiOiAiYXN0ZXJvaWQtZGVtb3w8YXJjaGl2ZT58PGZyYW1lIGlkPnw8dGltZSBJU08gODYwMT58PHJhIGRlZz58PGRlYyBkZWc+IiwKICAgICJkdXBsaWNhdGVzIjogImZpcnN0LXNlYWxlZCIKICB9LAogICJ2ZXJpZmljYXRpb24iOiB7CiAgICAia2luZCI6ICJzY3JpcHQiLAogICAgInNjcmlwdCI6ICJ4NDAyL3NyYy92ZXJpZmllci50cyIsCiAgICAianVkZ2VzIjogWyJBbGZhcnVzIGNvbW1pdHRlZSJdLAogICAgIng0MDIiOiB7ICJ1cmwiOiAiL21pc3Npb25zL2FzdGVyb2lkLWRlbW8vdmVyaWZ5IiwgInByaWNlIjogIjEwMDAwMDAiLCAiY3VycmVuY3kiOiAiQURBIiB9CiAgfSwKICAicmV3YXJkcyI6IHsKICAgICJjdXJyZW5jeSI6ICJBREEiLAogICAgInRpZXJzIjogW3sgIm5hbWUiOiAiZGV0ZWN0aW9uIiwgImFtb3VudCI6IDIwMDAwMDAgfV0sCiAgICAicG9vbCI6IDIwMDAwMDAwCiAgfSwKICAiZGVwb3NpdCI6IDIwMDAwMDAsCiAgInRpbWVsaW5lIjogewogICAgIm9wZW5zIjogIjIwMjYtMTItMTFUMDA6MDA6MDBaIiwKICAgICJyZXZlYWxfdW50aWwiOiAiMjAyNi0xMi0xN1QwMDowMDowMFoiLAogICAgImRlYWRsaW5lIjogIjIwMjYtMTItMThUMDA6MDA6MDBaIgogIH0sCiAgInJlc291cmNlcyI6IFsKICAgIHsKICAgICAgImxhYmVsIjogImVwaGVtZXJpcyBhbmQgYXJjaGl2YWwgZnJhbWVzIChzaW11bGF0ZWQpIiwKICAgICAgInVybCI6ICIvbWlzc2lvbnMvYXN0ZXJvaWQtZGVtby9kYXRhIiwKICAgICAgIng0MDIiOiAiNTAwMDAwIGxvdmVsYWNlIHBlciBjYWxsIgogICAgfSwKICAgIHsgImxhYmVsIjogInNwZWMiLCAidXJsIjogImh0dHBzOi8vZ2l0aHViLmNvbS9FemVBbGZhcm8vYWxmYXJ1cy1kZXZleC9ibG9iL21haW4vc3BlYy9taXNzaW9uLWJyaWVmLm1kIiB9CiAgXSwKICAibGljZW5zZSI6ICJDQy1CWS00LjAgZm9yIHJldmVhbGVkIGRldGVjdGlvbnMiLAogICJvbmNoYWluIjogewogICAgIm5ldHdvcmsiOiAicHJlcHJvZCIsCiAgICAicHJvZ3JhbV9vcl9wb29sIjogIm1pc3Npb25fcG9vbCwgc2VlIGRvY3MvREVQTE9ZLVBSRVBST0QubWQiLAogICAgInNldHRpbmdzIjogIiIKICB9Cn0K';
 const BRIEF_HASH = '835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda';
@@ -102,6 +103,8 @@ const UI = {
   en: { film: 'Play the film', stop: 'Stop the film', on: 'on', off: 'off', hold: 'Hold to break the seal', loading: 'Loading', scroll: 'Scroll down to explore',
     trailerNav: 'Trailer', trailerBtn: 'Watch trailer', trailerTitle: 'First Light · Official Trailer', close: 'Close',
     trailerNote: 'Ambient score paused while the trailer plays.', openYt: 'Open on YouTube',
+    txNote: 'Live on-chain data from Cardano preprod · Stay right here.', openScan: 'Open in Cardanoscan',
+    copy: 'Copy', copied: 'Copied', loadingChain: 'Querying Cardano preprod via Koios…',
     note: 'Sound makes it more immersive. You can turn it off at any time.', vol: 'Volume',
     def: 'An open protocol on Cardano that pays whoever proves a bug or a discovery first. In astronomy, first light is the first image a new telescope captures.',
     demo: 'We present a web app that shows the protocol working on Cardano preprod.', lang: 'ES', langAria: 'Cambiar a español',
@@ -109,6 +112,8 @@ const UI = {
   es: { film: 'Ver la película', stop: 'Parar la película', on: 'on', off: 'off', hold: 'Mantené apretado para romper el sello', loading: 'Cargando', scroll: 'Scrolleá hacia abajo para explorar',
     trailerNav: 'Tráiler', trailerBtn: 'Ver tráiler', trailerTitle: 'First Light · Tráiler oficial', close: 'Cerrar',
     trailerNote: 'Música de fondo en pausa mientras reproducís el tráiler.', openYt: 'Abrir en YouTube',
+    txNote: 'Datos en vivo de Cardano preprod · Seguís dentro de la web.', openScan: 'Abrir en Cardanoscan',
+    copy: 'Copiar', copied: 'Copiado', loadingChain: 'Consultando Cardano preprod vía Koios…',
     note: 'El sonido la hace más inmersiva. Lo podés apagar cuando quieras.', vol: 'Volumen',
     def: 'Un protocolo abierto en Cardano que le paga a quien prueba primero un bug o un descubrimiento. En astronomía, first light es la primera imagen que capta un telescopio nuevo.',
     demo: 'Presentamos una webapp que muestra el protocolo funcionando en Cardano preprod.', lang: 'EN', langAria: 'Switch to English',
@@ -255,6 +260,7 @@ const msnHTML = (j) => { const m = MISSIONS[j]; return `<div class="board one rv
     <div class="msn-f"><span>Pool: 2 shards × 10 ADA</span>${m.sim ? `<span class="sim">${esc(m.sim)}</span>` : ''}</div>
     <div class="msn-tx">${m.tx.map(([l, h]) => `<a href="${TX(h)}" target="_blank" rel="noopener" title="${h}">${l}</a>`).join('')}<a href="${AD(m.addr)}" target="_blank" rel="noopener" title="${m.addr}">Pool address</a></div>
   </article></div>`; };
+const AR_FLAG = `<svg class="ar-flag" viewBox="0 0 18 12" width="16" height="11" role="img" aria-label="Argentina"><rect width="18" height="12" rx="1.5" fill="#74ACDF"/><rect y="4" width="18" height="4" fill="#FFFFFF"/><circle cx="9" cy="6" r="1.4" fill="#F6B40E"/></svg>`;
 const EXTRA = {
   stats: () => `<div class="stats rv">${[['Nov 2026', 'a leaked build hits the internet'], ['10,000+', 'commits in 3 days'], ['3,007', 'repos taken down'], ['It runs', 'anyway']].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('')}</div>`,
   anag: () => `<p class="anag rv">smaismrmilmepoetaleumibunenugttauiras</p>`,
@@ -317,7 +323,7 @@ const EXTRA = {
       <button class="pill ghost" type="button" id="btn-film2">Play the film again</button>
     </div>
     <p class="live rv" id="live"><i></i><span id="live-t"></span></p>
-    <p class="author rv">Created by <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Ezequiel Alfaro</a> · Team Alfarus · Cardano DevX Hackathon 2026</p>
+    <p class="author rv">Created by <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Ezequiel Alfaro</a> · Team Alfarus · Crafted in Argentina ${AR_FLAG} with mate 🧉 · Cardano DevX Hackathon 2026</p>
     <div class="author-links rv">
       <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Portfolio</a>
       <a href="https://github.com/EzeAlfaro" target="_blank" rel="noopener">GitHub</a>
@@ -355,7 +361,7 @@ function sceneHTML(s, i) {
     </div>${artHTML(s)}${clipHTML(s)}</section>`;
 }
 q('#story').innerHTML = SC.map(sceneHTML).join('');
-q('#story').insertAdjacentHTML('afterend', `<footer><span>First Light · Created by <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Ezequiel Alfaro</a> (Team Alfarus) · <a href="https://github.com/EzeAlfaro" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.instagram.com/ezeeequiel90/" target="_blank" rel="noopener">Instagram</a> · Cardano DevX Hackathon 2026</span><span>Everything shown runs on Cardano preprod. No mainnet, no revenue yet.</span></footer>`);
+q('#story').insertAdjacentHTML('afterend', `<footer><span>First Light · Created by <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noopener">Ezequiel Alfaro</a> (Team Alfarus) · Argentina ${AR_FLAG} 🧉 · <a href="https://github.com/EzeAlfaro" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.instagram.com/ezeeequiel90/" target="_blank" rel="noopener">Instagram</a> · Cardano DevX Hackathon 2026</span><span>Everything shown runs on Cardano preprod. No mainnet, no revenue yet.</span></footer>`);
 const SECTIONS = qa('#story > section');
 q('#hud-t').textContent = String(SC.length).padStart(2, '0');
 
@@ -1279,7 +1285,7 @@ function closeTrailer() {
   modal.classList.remove('open');
   setTimeout(() => { if (!trailerOpen) modal.hidden = true; }, 260);
   D.body.classList.remove('modal-open');
-  if (lenis) lenis.start();
+  if (lenis && !txOpen) lenis.start();
   Snd.ducked = false;
   if (trailerWasSoundOn && Snd.on) Snd.play();
   if (trailerLastFocus && trailerLastFocus.focus) trailerLastFocus.focus({ preventScroll: true });
@@ -1289,13 +1295,122 @@ function closeTrailer() {
 });
 q('#btn-trailer-close').addEventListener('click', closeTrailer);
 q('#trailer-modal').addEventListener('click', (e) => { if (e.target === q('#trailer-modal')) closeTrailer(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && trailerOpen) closeTrailer(); });
-D.addEventListener('visibilitychange', () => {
-  if (D.hidden) {
-    if (Snd.el && !Snd.el.paused) { Snd.wasHiddenOn = true; Snd.fade(0, () => { if (Snd.el) Snd.el.pause(); }, 250); }
-  } else if (Snd.wasHiddenOn) {
-    Snd.wasHiddenOn = false;
-    if (Snd.on && !Snd.ducked) Snd.play();
+const trExt = q('#trailer-modal .tr-ext');
+if (trExt) trExt.addEventListener('click', () => { trailerWasSoundOn = false; });
+
+let txOpen = false, txLastFocus = null, txReqId = 0;
+const fmtAda = (lv) => (Number(lv || 0) / 1e6).toLocaleString(LANG === 'es' ? 'es' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 6 }) + ' ADA';
+async function openTxModal({ kind, value, label, href }) {
+  txOpen = true;
+  txLastFocus = D.activeElement;
+  if (film) stopFilm();
+  if (lenis) lenis.stop();
+  D.body.classList.add('tx-open');
+  const u = UI[LANG];
+  const typeLabel = kind === 'tx' ? (LANG === 'es' ? 'Transacción' : 'Transaction') : (LANG === 'es' ? 'Dirección' : 'Address');
+  q('#tx-title').textContent = `${label} · ${typeLabel}`;
+  const ext = q('#tx-ext');
+  if (ext) ext.href = href;
+  const body = q('#tx-body');
+  body.innerHTML = `<div class="tx-hash-row"><code>${esc(value)}</code><button type="button" class="bk tx-copy" id="btn-tx-copy"><span class="br">[</span><span>${esc(u.copy)}</span><span class="br">]</span></button></div><div class="tx-status" id="tx-live-box"><p class="tx-loading">${esc(u.loadingChain)}</p></div>`;
+  const cp = q('#btn-tx-copy');
+  if (cp) cp.addEventListener('click', () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(value).then(() => {
+        cp.querySelector('span:nth-child(2)').textContent = UI[LANG].copied;
+        setTimeout(() => { if (cp.isConnected) cp.querySelector('span:nth-child(2)').textContent = UI[LANG].copy; }, 1400);
+      }).catch(() => {});
+    }
+  });
+  const modal = q('#tx-modal');
+  modal.hidden = false;
+  requestAnimationFrame(() => modal.classList.add('open'));
+  const closeBtn = q('#btn-tx-close');
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
+
+  const req = ++txReqId;
+  const liveBox = q('#tx-live-box');
+  try {
+    const ac = new AbortController();
+    const to = setTimeout(() => ac.abort(), 8000);
+    const endpoint = kind === 'tx' ? '/tx_info' : '/address_info';
+    const payload = kind === 'tx' ? { _tx_hashes: [value] } : { _addresses: [value] };
+    const r = await fetch(KOIOS_BASE + endpoint, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload), signal: ac.signal });
+    clearTimeout(to);
+    if (req !== txReqId || !liveBox) return;
+    if (!r.ok) throw new Error('koios ' + r.status);
+    const rows = await r.json();
+    const d = Array.isArray(rows) ? rows[0] : null;
+    if (!d) throw new Error('empty');
+    if (kind === 'tx') {
+      const cCount = conf[value];
+      const statusText = cCount != null ? u.conf(cCount) : u.ok;
+      const dtStr = d.tx_timestamp ? new Date(d.tx_timestamp * 1000).toLocaleString(LANG === 'es' ? 'es' : 'en', { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+      const plutusN = Array.isArray(d.plutus_contracts) ? d.plutus_contracts.length : 0;
+      const mintN = Array.isArray(d.assets_minted) ? d.assets_minted.length : 0;
+      const outs = Array.isArray(d.outputs) ? d.outputs : [];
+      liveBox.innerHTML = `<div class="tx-badges"><span class="tx-badge ok">● ${esc(statusText)}</span>${plutusN ? `<span class="tx-badge">${plutusN} Plutus script${plutusN > 1 ? 's' : ''}</span>` : ''}${mintN ? `<span class="tx-badge">${mintN} minted</span>` : ''}</div>
+        <div class="tx-grid">
+          <div><span>${LANG === 'es' ? 'Bloque / Época' : 'Block / Epoch'}</span><b>#${d.block_height ?? '—'} · E${d.epoch_no ?? '—'}</b></div>
+          <div><span>${LANG === 'es' ? 'Fecha' : 'Timestamp'}</span><b>${esc(dtStr)}</b></div>
+          <div><span>${LANG === 'es' ? 'Salida total' : 'Total output'}</span><b>${esc(fmtAda(d.total_output))}</b></div>
+          <div><span>${LANG === 'es' ? 'Comisión' : 'Network fee'}</span><b>${esc(fmtAda(d.fee))}</b></div>
+          <div><span>${LANG === 'es' ? 'Tamaño' : 'Tx size'}</span><b>${d.tx_size ?? '—'} B</b></div>
+          <div><span>${LANG === 'es' ? 'Salidas / Entradas' : 'Outputs / Inputs'}</span><b>${outs.length} / ${Array.isArray(d.inputs) ? d.inputs.length : 0}</b></div>
+        </div>
+        ${outs.length ? `<div class="tx-list"><div class="tx-list-h">${LANG === 'es' ? 'Salidas principales' : 'Outputs'} (${outs.length})</div>${outs.slice(0, 5).map((o) => {
+          const addr = (o.payment_addr && o.payment_addr.bech32) || '';
+          const tok = Array.isArray(o.asset_list) && o.asset_list.length ? ` + ${o.asset_list.length} tok` : '';
+          return `<div class="tx-item"><span>${esc(short(addr) || 'output')}</span><b>${esc(fmtAda(o.value))}${esc(tok)}</b></div>`;
+        }).join('')}</div>` : ''}`;
+    } else {
+      const utxos = Array.isArray(d.utxo_set) ? d.utxo_set : [];
+      liveBox.innerHTML = `<div class="tx-badges"><span class="tx-badge ok">● ${d.script_address ? 'Plutus Script' : 'Payment Address'}</span><span class="tx-badge">${utxos.length} UTxO${utxos.length === 1 ? '' : 's'}</span></div>
+        <div class="tx-grid">
+          <div><span>${LANG === 'es' ? 'Saldo en contrato/cuenta' : 'On-chain balance'}</span><b>${esc(fmtAda(d.balance))}</b></div>
+          <div><span>${LANG === 'es' ? 'UTxOs activos' : 'Active UTxOs'}</span><b>${utxos.length}</b></div>
+        </div>
+        ${utxos.length ? `<div class="tx-list"><div class="tx-list-h">${LANG === 'es' ? 'UTxOs activos' : 'Active UTxOs'} (${utxos.length})</div>${utxos.slice(0, 5).map((ut) => {
+          const tok = Array.isArray(ut.asset_list) && ut.asset_list.length ? ` + ${ut.asset_list.length} tok` : '';
+          return `<div class="tx-item"><span>${esc((ut.tx_hash || '').slice(0, 12))}…#${ut.tx_index ?? 0}</span><b>${esc(fmtAda(ut.value))}${esc(tok)}</b></div>`;
+        }).join('')}</div>` : ''}`;
+    }
+  } catch (e) {
+    if (req !== txReqId || !liveBox) return;
+    liveBox.innerHTML = `<p class="tx-fallback">${LANG === 'es' ? 'No se pudo consultar Koios en vivo ahora mismo. Podés copiar el hash arriba o abrirlo en Cardanoscan.' : 'Live Koios lookup unavailable right now — copy the hash above or open in Cardanoscan.'}</p>`;
+  }
+}
+function closeTxModal() {
+  if (!txOpen) return;
+  txOpen = false;
+  txReqId++;
+  const modal = q('#tx-modal');
+  modal.classList.remove('open');
+  setTimeout(() => { if (!txOpen) modal.hidden = true; }, 240);
+  D.body.classList.remove('tx-open');
+  if (lenis && !trailerOpen) lenis.start();
+  if (txLastFocus && txLastFocus.focus) txLastFocus.focus({ preventScroll: true });
+}
+q('#btn-tx-close').addEventListener('click', closeTxModal);
+q('#tx-modal').addEventListener('click', (e) => { if (e.target === q('#tx-modal')) closeTxModal(); });
+D.addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+  if (!a || a.dataset.external) return;
+  const m = a.href.match(/^https:\/\/preprod\.cardanoscan\.io\/(transaction|address)\/([^/?#]+)/);
+  if (!m) return;
+  e.preventDefault();
+  openTxModal({
+    kind: m[1] === 'transaction' ? 'tx' : 'addr',
+    value: m[2],
+    label: (a.textContent || '').trim() || (m[1] === 'transaction' ? 'Transaction' : 'Address'),
+    href: a.href
+  });
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (txOpen) closeTxModal();
+    else if (trailerOpen) closeTrailer();
   }
 });
 q('#btn-lang').addEventListener('click', () => setLang(LANG === 'en' ? 'es' : 'en'));
@@ -1303,7 +1418,7 @@ q('#btn-sound').addEventListener('click', () => { Snd.init(); Snd.set(!Snd.on); 
 // Phones only let audio start inside a gesture that ends (touchend, pointerup, click),
 // not on the press itself, so the score started on the hold's pointerdown stays silent
 // there. Retry it on every such gesture until it plays (cheap: it stops once playing).
-const unlockAudio = () => { if (!Snd.on || Snd.ducked || D.hidden) return; Snd.init(); if (Snd.el && Snd.el.paused) Snd.play(); };
+const unlockAudio = () => { if (!Snd.on || Snd.ducked) return; Snd.init(); if (Snd.el && Snd.el.paused) Snd.play(); };
 ['pointerup', 'touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, unlockAudio, { passive: true }));
 // volume slider: sets the music level; moving it up from silence turns the sound back on
 q('#vol').addEventListener('input', (e) => {

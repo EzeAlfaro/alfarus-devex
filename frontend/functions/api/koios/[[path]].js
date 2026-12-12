@@ -4,7 +4,7 @@
 // Function forwards the few read-only endpoints they use, and nothing else.
 
 const UPSTREAM = "https://preprod.koios.rest/api/v1/";
-const ALLOWED = new Set(["tip", "tx_status", "address_utxos", "asset_utxos", "policy_asset_list"]);
+const ALLOWED = new Set(["tip", "tx_status", "tx_info", "address_info", "address_utxos", "asset_utxos", "policy_asset_list"]);
 const MAX_BODY = 16 * 1024;
 
 export async function onRequest({ request, params }) {
