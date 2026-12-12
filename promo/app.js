@@ -780,13 +780,14 @@ const PSHADE = {
       vec3 p = mix(aA*uSA, aB*uSB, e);
       vC = mix(cA, cB, e);
       float turb = sin(3.14159*e);
-      vec3 n = vec3(sin(aR*91.0+uTime*0.7+p.y*1.3), cos(aR*57.0+uTime*0.6+p.z*1.1), sin(aR*33.0+uTime*0.5+p.x*1.2));
-      p += n*(0.012 + 0.45*turb);
+      vec3 n = vec3(sin(aR*91.0+uTime*0.6+p.y*1.1), cos(aR*57.0+uTime*0.5+p.z*1.0), sin(aR*33.0+uTime*0.45+p.x*1.1));
+      p += n*(0.010 + 0.14*turb);
+      float swA = aR*6.28318 + e*2.2;
       float c = cos(uRot), s = sin(uRot);
       p = vec3(c*p.x + s*p.z, p.y, -s*p.x + c*p.z);
       vec3 dir = normalize(p + vec3(0.0001, 0.0002, 0.0003));
       p += dir*uBurst*(0.6 + aR*3.2) + vec3(0.0, -1.0, 0.0)*uBurst*uBurst*aR*1.5;
-      vec3 ctr = mix(uCA, uCB, e) + vec3(sin(aR*40.0)*1.6, cos(aR*23.0)*0.8 + 0.7, sin(aR*17.0)*1.2)*turb;
+      vec3 ctr = mix(uCA, uCB, e) + vec3(cos(swA)*0.28, sin(swA)*0.22, 0.0)*turb;
       p += ctr;
       vF = 1.0;
       if (uMirror > 0.5) { vF = exp(-max(p.y - uFloor, 0.0)*0.55); p.y = 2.0*uFloor - p.y; }
@@ -1018,7 +1019,7 @@ function frame(time) {
   if (lenis) lenis.raf(time);
   const y = lenis ? lenis.scroll : scrollY;
   const s = progress(y), k = Math.min(Math.floor(s), SC.length - 1), f = s - k, b = Math.min(k + 1, SC.length - 1);
-  const m = smooth(0.28, 0.72, f);
+  const m = smooth(0.18, 0.82, f);
   const idx = Math.round(s);
   if (idx !== curIdx) onScene(idx);
   const bi = SC.findIndex((x) => x.id === 'breaker');
@@ -1042,7 +1043,7 @@ function frame(time) {
   alphaIn = Math.min(1, alphaIn + 0.012);
   u.uAlpha.value = lerp(A.a, Bs.a, m) * alphaIn;
   u.uCA.value.set(...A.obj); u.uCB.value.set(...Bs.obj); u.uSA.value = A.s; u.uSB.value = Bs.s;
-  const rot = Math.sin(t * 0.12) * 0.28 + ms[0] * 0.35 + (f - 0.5) * 0.25;
+  const rot = Math.sin(t * 0.12) * 0.22 + ms[0] * 0.30 + Math.sin(s * 0.85) * 0.14;
   u.uRot.value = rot;
 
   // fly the camera along the path: it lingers at each station and glides between them
@@ -1065,7 +1066,7 @@ function frame(time) {
     const near = Math.max(0, 1 - Math.abs(s - a.i) * 1.7);
     const dist = Math.abs(cam.position.z - a.mesh.position.z);
     a.mesh.material.opacity = (ao * near + 0.12 * (1 - near) * (1 - smooth(14, 40, dist))) * alphaIn;
-    a.mesh.rotation.y = near > 0 ? rot : 0;
+    a.mesh.rotation.y = rot * near;
   });
   gl.renderer.render(gl.scene, cam);
 }

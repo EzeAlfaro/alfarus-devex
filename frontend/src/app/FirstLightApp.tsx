@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Moon, RefreshCw, Shield, Sun, Wallet, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ClipboardList,
+  Compass,
+  FilePlus2,
+  Gavel,
+  Info,
+  Moon,
+  RefreshCw,
+  Shield,
+  Sun,
+  Trophy,
+  Wallet,
+  X,
+} from "lucide-react";
 import { APP_SNAPSHOT, fetchAppChainState, type AppChainState } from "./chainData";
 import {
   connectCip30Wallet,
@@ -29,6 +43,16 @@ type AppTab =
   | "about";
 
 const ROLES: AppRole[] = ["Sponsor", "Hunter", "Committee", "Guardian"];
+
+const NAV_ITEMS: { id: AppTab; label: string; shortLabel: string; icon: typeof Compass }[] = [
+  { id: "explore", label: "Explore", shortLabel: "Explore", icon: Compass },
+  { id: "submit", label: "Submit", shortLabel: "Submit", icon: FilePlus2 },
+  { id: "my-reports", label: "My reports", shortLabel: "Reports", icon: ClipboardList },
+  { id: "triage", label: "Triage", shortLabel: "Triage", icon: Gavel },
+  { id: "guardians", label: "Guardians", shortLabel: "Guard", icon: Shield },
+  { id: "hunters", label: "Hunters", shortLabel: "Hunters", icon: Trophy },
+  { id: "about", label: "About", shortLabel: "About", icon: Info },
+];
 
 export function FirstLightApp() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
@@ -124,24 +148,14 @@ export function FirstLightApp() {
               }
             }}
           >
-            <ArrowLeft size={14} /> Landing
+            <ArrowLeft size={14} /> <span className="fla-hide-xs">Landing</span>
           </a>
           <span className="fla-wordmark">First Light</span>
-          <span className="fla-pill fla-pill-gold">App · Preprod</span>
+          <span className="fla-pill fla-pill-gold fla-hide-mobile">App · Preprod</span>
         </div>
 
         <nav className="fla-nav" aria-label="App sections">
-          {(
-            [
-              { id: "explore", label: "Explore" },
-              { id: "submit", label: "Submit" },
-              { id: "my-reports", label: "My reports" },
-              { id: "triage", label: "Triage" },
-              { id: "guardians", label: "Guardians" },
-              { id: "hunters", label: "Hunters" },
-              { id: "about", label: "About" },
-            ] as { id: AppTab; label: string }[]
-          ).map((item) => {
+          {NAV_ITEMS.map((item) => {
             const active = tab === item.id || (item.id === "explore" && tab === "program");
             return (
               <button
@@ -166,7 +180,7 @@ export function FirstLightApp() {
           >
             {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
           </button>
-          <span className={`fla-pill ${chain.source === "koios-preprod" ? "fla-pill-teal" : "fla-pill-gold"}`}>
+          <span className={`fla-pill fla-status-pill ${chain.source === "koios-preprod" ? "fla-pill-teal" : "fla-pill-gold"}`}>
             {chain.source === "koios-preprod" ? "Koios live" : "snapshot"}
           </span>
           <button
@@ -188,8 +202,8 @@ export function FirstLightApp() {
               title={wallet.addressBech32}
             >
               <Wallet size={14} />
-              <span>
-                {wallet.providerName}: {wallet.addressBech32.slice(0, 12)}… ({wallet.detectedRole})
+              <span className="fla-wallet-label">
+                {wallet.providerName}: {wallet.addressBech32.slice(0, 10)}… ({wallet.detectedRole})
               </span>
             </button>
           ) : (
@@ -199,7 +213,7 @@ export function FirstLightApp() {
               style={{ padding: "0.42rem 0.9rem", fontSize: "0.82rem" }}
               onClick={() => setWalletDrawer((v) => !v)}
             >
-              <Wallet size={14} /> Connect Lace
+              <Wallet size={14} /> <span className="fla-hide-xs">Connect </span>Lace
             </button>
           )}
         </div>
@@ -345,6 +359,7 @@ export function FirstLightApp() {
       </main>
 
       <footer
+        className="fla-footer"
         style={{
           maxWidth: 1180,
           margin: "0 auto",
@@ -375,6 +390,28 @@ export function FirstLightApp() {
         </span>
         <span>Cardano Preprod reference client</span>
       </footer>
+
+      <nav className="fla-bottom-nav" aria-label="Mobile sections">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.id || (item.id === "explore" && tab === "program");
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className={`fla-bnav-btn ${active ? "is-active" : ""}`}
+              aria-current={active ? "page" : undefined}
+            >
+              <Icon size={18} />
+              <span>{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
