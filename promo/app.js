@@ -98,12 +98,12 @@ const CONTRACTS = [
 
 /* ------------------------------------------------------------------ copy */
 const UI = {
-  en: { film: 'Play the film', stop: 'Stop the film', on: 'on', off: 'off', hold: 'Hold to break the seal', loading: 'Loading', scroll: 'Scroll',
+  en: { film: 'Play the film', stop: 'Stop the film', on: 'on', off: 'off', hold: 'Hold to break the seal', loading: 'Loading', scroll: 'Scroll down to explore',
     note: 'Sound makes it more immersive. You can turn it off at any time.', vol: 'Volume',
     def: 'An open protocol on Cardano that pays whoever proves a bug or a discovery first. In astronomy, first light is the first image a new telescope captures.',
     demo: 'We present a web app that shows the protocol working on Cardano preprod.', lang: 'ES', langAria: 'Cambiar a español',
     ok: 'confirmed', rej: 'rejected by the validator', live: (t) => 'Checked live on Koios preprod at ' + t, snap: 'Recorded on Cardano preprod. Every hash opens in the explorer.', conf: (n) => n.toLocaleString('en') + ' confirmations' },
-  es: { film: 'Ver la película', stop: 'Parar la película', on: 'on', off: 'off', hold: 'Mantené apretado para romper el sello', loading: 'Cargando', scroll: 'Bajá',
+  es: { film: 'Ver la película', stop: 'Parar la película', on: 'on', off: 'off', hold: 'Mantené apretado para romper el sello', loading: 'Cargando', scroll: 'Scrolleá hacia abajo para explorar',
     note: 'El sonido la hace más inmersiva. Lo podés apagar cuando quieras.', vol: 'Volumen',
     def: 'Un protocolo abierto en Cardano que le paga a quien prueba primero un bug o un descubrimiento. En astronomía, first light es la primera imagen que capta un telescopio nuevo.',
     demo: 'Presentamos una webapp que muestra el protocolo funcionando en Cardano preprod.', lang: 'EN', langAria: 'Switch to English',
@@ -334,7 +334,7 @@ function sceneHTML(s, i) {
       <p class="hero-def" data-ui="def"></p>
       <div class="hero-row"><p class="hero-sub" data-nar="${i}"></p>
         <div class="hero-cta"><button class="pill" type="button" id="btn-film3"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg><span data-ui="film"></span></button>
-        <span class="scroll-hint"><i></i><span data-ui="scroll"></span></span></div></div></div></section>`;
+        <button class="scroll-hint" type="button" id="btn-scroll"><span class="sh-chev" aria-hidden="true"><i></i><i></i></span><span data-ui="scroll"></span></button></div></div></div></section>`;
   }
   const cls = ['sc', 'sc-' + s.id, s.id === 'fin' ? 'fin' : '', s.tall ? 'tall' : '', s.crisis ? 'crisis' : ''].join(' ');
   const acc = COLORS[s.col === 'red' || s.col === 'green' || s.col === 'orange' ? s.col : (s.col === 'silver' || s.col === 'ice' ? 'gold' : s.col)];
@@ -1241,6 +1241,8 @@ function startFilm(from) {
 const filmBtn = () => (film ? stopFilm() : startFilm(curIdx >= SC.length - 1 ? 0 : curIdx));
 q('#btn-film').addEventListener('click', filmBtn);
 q('#btn-film3').addEventListener('click', () => startFilm(0));
+q('#btn-scroll').addEventListener('click', () => { if (film) stopFilm(); goTo(1, 1.4); });
+addEventListener('scroll', () => { D.body.classList.toggle('scrolled', scrollY > 60); }, { passive: true });
 q('#btn-film2').addEventListener('click', () => startFilm(0));
 q('#btn-lang').addEventListener('click', () => setLang(LANG === 'en' ? 'es' : 'en'));
 q('#btn-sound').addEventListener('click', () => { Snd.init(); Snd.set(!Snd.on); });
@@ -1300,64 +1302,124 @@ function enter() {
 function createSealParticles(canvas) {
   if (!canvas || !canvas.getContext) return null;
   const ctx = canvas.getContext('2d');
-  const off = D.createElement('canvas'); off.width = 220; off.height = 220;
-  const ox = off.getContext('2d');
-  const cx0 = 110, cy0 = 110, R0 = 96;
-  ox.fillStyle = '#fff'; ox.beginPath();
-  for (let a = 0; a <= TAU + 0.02; a += 0.02) {
-    const r = R0 * (1 + 0.048 * Math.sin(a * 13) + 0.022 * Math.sin(a * 31));
-    ox.lineTo(cx0 + Math.cos(a) * r, cy0 + Math.sin(a) * r);
-  }
-  ox.fill();
-  ox.globalCompositeOperation = 'destination-out';
-  ox.lineWidth = 7; ox.beginPath(); ox.arc(cx0, cy0, R0 * 0.76, 0, TAU); ox.stroke();
-  ox.textAlign = 'center'; ox.textBaseline = 'middle';
-  ox.font = 'italic 400 84px "Instrument Serif", Georgia, serif';
-  ox.fillText('FL', cx0, cy0 + 4);
-  const img = ox.getImageData(0, 0, 220, 220).data;
   const grains = [];
-  const targetCount = MOBILE ? 1150 : 2300;
-  let attempts = 0;
-  while (grains.length < targetCount && attempts < targetCount * 16) {
-    attempts++;
-    const px = Math.random() * 220 | 0, py = Math.random() * 220 | 0;
-    const alpha = img[(py * 220 + px) * 4 + 3];
-    if (alpha < 90) continue;
-    const nx = (px - cx0) / R0, ny = (py - cy0) / R0;
-    const rad = Math.hypot(nx, ny);
-    const ang = Math.atan2(ny, nx);
-    const shard = Math.floor(((ang + Math.PI) / TAU) * 7) % 7;
-    const rim = rad > 0.76;
-    const monoCore = rad < 0.42;
-    const rPick = Math.random();
-    const color = rim
-      ? (rPick < 0.72 ? '#f2c46d' : '#ff946b')
-      : monoCore
-        ? (rPick < 0.55 ? '#f2c46d' : '#f1e9d6')
-        : (rPick < 0.62 ? '#ff855c' : (rPick < 0.88 ? '#f2c46d' : '#f1e9d6'));
-    grains.push({
-      hx: nx, hy: ny, x: nx, y: ny, vx: 0, vy: 0, rad, ang, shard,
-      size: 1.05 + Math.random() * 1.45,
-      phase: Math.random() * TAU,
-      color,
-      arc: false
-    });
-  }
-  // Outer orbital ring grains that illuminate clockwise while charging
-  const arcCount = MOBILE ? 140 : 240;
+
+  // Outer orbital ring dots that illuminate clockwise while charging
+  const arcCount = MOBILE ? 160 : 260;
   for (let i = 0; i < arcCount; i++) {
     const a = -Math.PI / 2 + (i / arcCount) * TAU;
-    const r = 1.13 + (Math.random() - 0.5) * 0.03;
+    const r = 1.07 + (Math.random() - 0.5) * 0.016;
     grains.push({
       hx: Math.cos(a) * r, hy: Math.sin(a) * r, x: Math.cos(a) * r, y: Math.sin(a) * r,
       vx: 0, vy: 0, rad: r, ang: a, shard: i % 7,
-      size: 1.3 + Math.random() * 1.2,
+      size: 1.5,
       phase: Math.random() * TAU,
       color: '#f2c46d',
       arc: true,
       arcFrac: i / arcCount
     });
   }
+
+  const addFallbackGrains = () => {
+    const S = 360, half = 180, R0 = 140;
+    const off = D.createElement('canvas'); off.width = S; off.height = S;
+    const ox = off.getContext('2d');
+    ox.strokeStyle = '#f2c46d';
+    ox.lineWidth = 5;
+    ox.beginPath(); ox.arc(half, half, R0 * 0.94, 0, TAU); ox.stroke();
+    ox.lineWidth = 2.5;
+    ox.beginPath(); ox.arc(half, half, R0 * 0.78, 0, TAU); ox.stroke();
+    ox.textAlign = 'center'; ox.textBaseline = 'middle';
+    ox.font = 'italic 400 112px "Instrument Serif", Georgia, serif';
+    ox.lineWidth = 3;
+    ox.strokeText('FL', half, half + 6);
+    const img = ox.getImageData(0, 0, S, S).data;
+    const targetCount = MOBILE ? 1800 : 3200;
+    let added = 0, attempts = 0;
+    while (added < targetCount && attempts < targetCount * 24) {
+      attempts++;
+      const px = Math.random() * S | 0, py = Math.random() * S | 0;
+      if (img[(py * S + px) * 4 + 3] < 80) continue;
+      const nx = (px - half) / R0, ny = (py - half) / R0;
+      const rad = Math.hypot(nx, ny), ang = Math.atan2(ny, nx);
+      grains.push({
+        hx: nx, hy: ny, x: nx, y: ny, vx: 0, vy: 0, rad, ang,
+        shard: Math.floor(((ang + Math.PI) / TAU) * 7) % 7,
+        size: 1.1, phase: Math.random() * TAU, color: '#f2c46d', arc: false
+      });
+      added++;
+    }
+  };
+
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const S = 360, half = 180, N = S * S;
+      const off = D.createElement('canvas'); off.width = S; off.height = S;
+      const ox = off.getContext('2d');
+      ox.drawImage(im, 0, 0, S, S);
+      const img = ox.getImageData(0, 0, S, S).data;
+
+      // Pass 1: bounding radius of pixels with lum >= 0.14 so seal fills normalized radius 1.0
+      let maxR = 0;
+      for (let py = 0; py < S; py++) {
+        for (let px = 0; px < S; px++) {
+          const idx = (py * S + px) * 4;
+          const lum = (0.3 * img[idx] + 0.59 * img[idx + 1] + 0.11 * img[idx + 2]) / 255;
+          if (lum >= 0.14) {
+            const d = Math.hypot(px - half, py - half);
+            if (d > maxR) maxR = d;
+          }
+        }
+      }
+      if (maxR < 40) maxR = 140;
+
+      // Pass 2: build luminosity CDF
+      const cdf = new Float64Array(N);
+      let acc = 0;
+      for (let i = 0; i < N; i++) {
+        const idx = i * 4;
+        const lum = (0.3 * img[idx] + 0.59 * img[idx + 1] + 0.11 * img[idx + 2]) / 255;
+        const w = lum < 0.14 ? 0 : Math.pow(lum, 1.55);
+        acc += w;
+        cdf[i] = acc;
+      }
+      if (acc <= 0) { addFallbackGrains(); return; }
+
+      const targetCount = MOBILE ? 2400 : 4800;
+      for (let k = 0; k < targetCount; k++) {
+        const rVal = Math.random() * acc;
+        let lo = 0, hi = N - 1;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (cdf[mid] < rVal) lo = mid + 1;
+          else hi = mid;
+        }
+        const rawX = lo % S, rawY = (lo / S) | 0;
+        const px = rawX + (Math.random() - 0.5) * 0.85;
+        const py = rawY + (Math.random() - 0.5) * 0.85;
+        const nx = (px - half) / maxR, ny = (py - half) / maxR;
+        const rad = Math.hypot(nx, ny);
+        const ang = Math.atan2(ny, nx);
+        const shard = Math.floor(((ang + Math.PI) / TAU) * 7) % 7;
+        const idx = lo * 4;
+        const cr = Math.min(255, Math.round(img[idx] * 1.15));
+        const cg = Math.min(255, Math.round(img[idx + 1] * 1.15));
+        const cb = Math.min(255, Math.round(img[idx + 2] * 1.15));
+        grains.push({
+          hx: nx, hy: ny, x: nx, y: ny, vx: 0, vy: 0, rad, ang, shard,
+          size: 0.9 + Math.random() * 0.95,
+          phase: Math.random() * TAU,
+          color: `rgb(${cr},${cg},${cb})`,
+          arc: false
+        });
+      }
+    } catch (e) {
+      addFallbackGrains();
+    }
+  };
+  im.onerror = addFallbackGrains;
+  im.src = 'img/seal.webp';
 
   let w = 0, h = 0, dpr = 1, radius = 90;
   let progress = 0, shattered = false, shatterTime = 0, stopped = false;
@@ -1368,7 +1430,7 @@ function createSealParticles(canvas) {
     w = Math.round(rect.width * dpr);
     h = Math.round(rect.height * dpr);
     canvas.width = w; canvas.height = h;
-    radius = (Math.min(rect.width, rect.height) / 2.4) * 0.43;
+    radius = (Math.min(rect.width, rect.height) / 2.2) * 0.45;
   };
   resize();
   addEventListener('resize', resize);
@@ -1394,12 +1456,12 @@ function createSealParticles(canvas) {
     ctx.clearRect(0, 0, cssW, cssH);
     const cx = cssW / 2, cy = cssH / 2;
     const t = now * 0.0018;
-    const pressScale = shattered ? 1 : (1 - progress * 0.045);
+    const pressScale = shattered ? 1 : (1 - progress * 0.035);
     const fadeOut = shattered ? Math.max(0, 1 - (now - shatterTime) / 1250) : 1;
 
     if (fadeOut <= 0.01) { stopped = true; removeEventListener('resize', resize); return; }
 
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = 'source-over';
     for (const g of grains) {
       if (shattered) {
         g.vx *= 0.985;
@@ -1408,22 +1470,20 @@ function createSealParticles(canvas) {
         g.y += g.vy * dt;
       } else {
         const shardAngle = (g.shard + 0.5) * (TAU / 7) - Math.PI;
-        const crackPush = progress * progress * 0.085;
-        const jitter = progress * progress * 0.028;
-        const idleBreath = Math.sin(t + g.phase) * 0.014;
+        const crackPush = progress * progress * 0.07;
+        const jitter = progress * progress * 0.018;
+        const idleBreath = Math.sin(t + g.phase) * 0.0035;
         const tx = (g.hx + Math.cos(shardAngle) * crackPush) * pressScale + Math.cos(t * 1.3 + g.phase) * idleBreath + (Math.random() - 0.5) * jitter;
         const ty = (g.hy + Math.sin(shardAngle) * crackPush) * pressScale + Math.sin(t * 1.1 + g.phase) * idleBreath + (Math.random() - 0.5) * jitter;
         g.x += (tx - g.x) * Math.min(1, dt * 16);
         g.y += (ty - g.y) * Math.min(1, dt * 16);
       }
 
-      let a = g.arc ? (g.arcFrac <= progress ? 0.95 : 0.14) : (0.52 + 0.38 * Math.sin(t * 1.4 + g.phase) + progress * 0.25);
-      a = Math.min(1, Math.max(0.06, a)) * fadeOut;
-      ctx.globalAlpha = a;
+      const sz = g.arc ? (g.arcFrac <= progress ? 1.9 : 1.2) : g.size;
+      const a = (g.arc ? (g.arcFrac <= progress ? 0.96 : 0.16) : (0.76 + 0.22 * Math.sin(t * 1.3 + g.phase))) * fadeOut;
+      ctx.globalAlpha = Math.min(1, Math.max(0.05, a));
       ctx.fillStyle = g.color;
-      ctx.beginPath();
-      ctx.arc(cx + g.x * radius, cy + g.y * radius, g.size * (g.arc && g.arcFrac <= progress ? 1.25 : 1), 0, TAU);
-      ctx.fill();
+      ctx.fillRect(cx + g.x * radius - sz * 0.5, cy + g.y * radius - sz * 0.5, sz, sz);
     }
     requestAnimationFrame(draw);
   };
