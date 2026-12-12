@@ -220,6 +220,14 @@ export function App() {
 
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
           <a
+            className="btn btn-primary"
+            href="#app"
+            style={{ textDecoration: "none" }}
+            title="Open the First Light App client"
+          >
+            Open the app →
+          </a>
+          <a
             className="btn"
             href="#missions"
             style={{ textDecoration: "none" }}

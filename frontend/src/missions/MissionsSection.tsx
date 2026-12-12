@@ -71,11 +71,20 @@ export function MissionsSection() {
             <span className="flm-kicker">Sharded Mission Pools · §9</span>
             <h2 id="missions-title">Missions</h2>
           </div>
-          <p>
-            One mission pool can pay thousands of contributors across Merkle-sharded UTxOs. Three
-            missions are live on Cardano Preprod—led by <strong>crypto-break</strong> alongside{" "}
-            <code>x402</code> pay-per-call data and verification—plus illustrative brief templates.
-          </p>
+          <div>
+            <p style={{ marginBottom: "0.85rem" }}>
+              One mission pool can pay thousands of contributors across Merkle-sharded UTxOs. Three
+              missions are live on Cardano Preprod—led by <strong>crypto-break</strong> alongside{" "}
+              <code>x402</code> pay-per-call data and verification—plus illustrative brief templates.
+            </p>
+            <a
+              href="#app"
+              className="fl-btn fl-btn-primary"
+              style={{ padding: "0.52rem 1.05rem", fontSize: "0.88rem" }}
+            >
+              Open the app →
+            </a>
+          </div>
         </div>
 
         {/* 3.1 Catalog cards: crypto-break featured first, then asteroid-demo, antibiotic-demo, then examples */}
