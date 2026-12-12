@@ -1295,19 +1295,189 @@ function enter() {
   D.body.classList.remove('locked'); D.body.classList.add('ready');
   if (!RM && W.Lenis) { try { lenis = new W.Lenis({ lerp: 0.085, smoothWheel: true, wheelMultiplier: 0.9 }); } catch (e) { lenis = null; } }
   measure(); onScene(0);
-  setTimeout(() => { ld.remove(); }, 1200);
+  setTimeout(() => { ld.remove(); }, 1350);
+}
+function createSealParticles(canvas) {
+  if (!canvas || !canvas.getContext) return null;
+  const ctx = canvas.getContext('2d');
+  const off = D.createElement('canvas'); off.width = 220; off.height = 220;
+  const ox = off.getContext('2d');
+  const cx0 = 110, cy0 = 110, R0 = 96;
+  ox.fillStyle = '#fff'; ox.beginPath();
+  for (let a = 0; a <= TAU + 0.02; a += 0.02) {
+    const r = R0 * (1 + 0.048 * Math.sin(a * 13) + 0.022 * Math.sin(a * 31));
+    ox.lineTo(cx0 + Math.cos(a) * r, cy0 + Math.sin(a) * r);
+  }
+  ox.fill();
+  ox.globalCompositeOperation = 'destination-out';
+  ox.lineWidth = 7; ox.beginPath(); ox.arc(cx0, cy0, R0 * 0.76, 0, TAU); ox.stroke();
+  ox.textAlign = 'center'; ox.textBaseline = 'middle';
+  ox.font = 'italic 400 84px "Instrument Serif", Georgia, serif';
+  ox.fillText('FL', cx0, cy0 + 4);
+  const img = ox.getImageData(0, 0, 220, 220).data;
+  const grains = [];
+  const targetCount = MOBILE ? 1150 : 2300;
+  let attempts = 0;
+  while (grains.length < targetCount && attempts < targetCount * 16) {
+    attempts++;
+    const px = Math.random() * 220 | 0, py = Math.random() * 220 | 0;
+    const alpha = img[(py * 220 + px) * 4 + 3];
+    if (alpha < 90) continue;
+    const nx = (px - cx0) / R0, ny = (py - cy0) / R0;
+    const rad = Math.hypot(nx, ny);
+    const ang = Math.atan2(ny, nx);
+    const shard = Math.floor(((ang + Math.PI) / TAU) * 7) % 7;
+    const rim = rad > 0.76;
+    const monoCore = rad < 0.42;
+    const rPick = Math.random();
+    const color = rim
+      ? (rPick < 0.72 ? '#f2c46d' : '#ff946b')
+      : monoCore
+        ? (rPick < 0.55 ? '#f2c46d' : '#f1e9d6')
+        : (rPick < 0.62 ? '#ff855c' : (rPick < 0.88 ? '#f2c46d' : '#f1e9d6'));
+    grains.push({
+      hx: nx, hy: ny, x: nx, y: ny, vx: 0, vy: 0, rad, ang, shard,
+      size: 1.05 + Math.random() * 1.45,
+      phase: Math.random() * TAU,
+      color,
+      arc: false
+    });
+  }
+  // Outer orbital ring grains that illuminate clockwise while charging
+  const arcCount = MOBILE ? 140 : 240;
+  for (let i = 0; i < arcCount; i++) {
+    const a = -Math.PI / 2 + (i / arcCount) * TAU;
+    const r = 1.13 + (Math.random() - 0.5) * 0.03;
+    grains.push({
+      hx: Math.cos(a) * r, hy: Math.sin(a) * r, x: Math.cos(a) * r, y: Math.sin(a) * r,
+      vx: 0, vy: 0, rad: r, ang: a, shard: i % 7,
+      size: 1.3 + Math.random() * 1.2,
+      phase: Math.random() * TAU,
+      color: '#f2c46d',
+      arc: true,
+      arcFrac: i / arcCount
+    });
+  }
+
+  let w = 0, h = 0, dpr = 1, radius = 90;
+  let progress = 0, shattered = false, shatterTime = 0, stopped = false;
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = Math.round(rect.width * dpr);
+    h = Math.round(rect.height * dpr);
+    canvas.width = w; canvas.height = h;
+    radius = (Math.min(rect.width, rect.height) / 2.4) * 0.43;
+  };
+  resize();
+  addEventListener('resize', resize);
+
+  const shatter = () => {
+    if (shattered) return;
+    shattered = true; shatterTime = performance.now();
+    for (const g of grains) {
+      const a = g.ang + (Math.random() - 0.5) * 0.75;
+      const spd = (0.9 + g.rad * 1.5 + Math.random() * 2.1) * (g.shard === 0 ? 1.25 : 1.0);
+      g.vx = Math.cos(a) * spd - Math.sin(a) * (0.45 + Math.random() * 0.4);
+      g.vy = Math.sin(a) * spd + Math.cos(a) * (0.35 + Math.random() * 0.3) - 0.35 * Math.random();
+    }
+  };
+
+  let last = performance.now();
+  const draw = (now) => {
+    if (stopped || !canvas.isConnected) { removeEventListener('resize', resize); return; }
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (!w) resize();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cssW = w / dpr, cssH = h / dpr;
+    ctx.clearRect(0, 0, cssW, cssH);
+    const cx = cssW / 2, cy = cssH / 2;
+    const t = now * 0.0018;
+    const pressScale = shattered ? 1 : (1 - progress * 0.045);
+    const fadeOut = shattered ? Math.max(0, 1 - (now - shatterTime) / 1250) : 1;
+
+    if (fadeOut <= 0.01) { stopped = true; removeEventListener('resize', resize); return; }
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const g of grains) {
+      if (shattered) {
+        g.vx *= 0.985;
+        g.vy = g.vy * 0.985 - 0.14 * dt;
+        g.x += g.vx * dt;
+        g.y += g.vy * dt;
+      } else {
+        const shardAngle = (g.shard + 0.5) * (TAU / 7) - Math.PI;
+        const crackPush = progress * progress * 0.085;
+        const jitter = progress * progress * 0.028;
+        const idleBreath = Math.sin(t + g.phase) * 0.014;
+        const tx = (g.hx + Math.cos(shardAngle) * crackPush) * pressScale + Math.cos(t * 1.3 + g.phase) * idleBreath + (Math.random() - 0.5) * jitter;
+        const ty = (g.hy + Math.sin(shardAngle) * crackPush) * pressScale + Math.sin(t * 1.1 + g.phase) * idleBreath + (Math.random() - 0.5) * jitter;
+        g.x += (tx - g.x) * Math.min(1, dt * 16);
+        g.y += (ty - g.y) * Math.min(1, dt * 16);
+      }
+
+      let a = g.arc ? (g.arcFrac <= progress ? 0.95 : 0.14) : (0.52 + 0.38 * Math.sin(t * 1.4 + g.phase) + progress * 0.25);
+      a = Math.min(1, Math.max(0.06, a)) * fadeOut;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = g.color;
+      ctx.beginPath();
+      ctx.arc(cx + g.x * radius, cy + g.y * radius, g.size * (g.arc && g.arcFrac <= progress ? 1.25 : 1), 0, TAU);
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+
+  return {
+    setProgress(p) { progress = Math.max(0, Math.min(1, p)); },
+    shatter,
+    destroy() { stopped = true; removeEventListener('resize', resize); }
+  };
 }
 function armHold(btn) {
-  const ring = q('#hold-ring'), LEN = 339.3, NEED = RM ? 1 : 1100;
-  let t0 = 0, raf = 0, done = false;
+  const NEED = RM ? 1 : 1100;
+  const sealFx = createSealParticles(q('#seal-fx'));
+  let t0 = 0, raf = 0, relaxRaf = 0, done = false, curP = 0;
   const tick = () => {
-    const p = Math.min(1, (performance.now() - t0) / NEED); ring.style.strokeDashoffset = String(LEN * (1 - p));
+    const p = Math.min(1, (performance.now() - t0) / NEED);
+    curP = p;
+    if (sealFx) sealFx.setProgress(p);
     if (Snd.ctx && Snd.lp) Snd.lp.frequency.setTargetAtTime(600 + p * 2000, Snd.ctx.currentTime, 0.05);
-    if (p >= 1) { done = true; btn.classList.remove('pressing'); Snd.bell(4); enter(); return; }
+    if (p >= 1) {
+      done = true;
+      btn.classList.remove('pressing');
+      btn.classList.add('shattered');
+      if (sealFx && !RM) sealFx.shatter();
+      Snd.bell(4);
+      setTimeout(enter, RM ? 0 : 240);
+      return;
+    }
     raf = requestAnimationFrame(tick);
   };
-  const down = (e) => { if (done || btn.disabled) return; if (e.cancelable) e.preventDefault(); Snd.init(); if (Snd.ctx) Snd.ctx.resume(); t0 = performance.now(); btn.classList.add('pressing'); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); };
-  const up = () => { if (done) return; cancelAnimationFrame(raf); btn.classList.remove('pressing'); ring.style.transition = 'stroke-dashoffset .4s'; ring.style.strokeDashoffset = String(LEN); setTimeout(() => { ring.style.transition = ''; }, 420); };
+  const relax = () => {
+    if (done || curP <= 0.005) { curP = 0; if (sealFx) sealFx.setProgress(0); return; }
+    curP = Math.max(0, curP - 0.06);
+    if (sealFx) sealFx.setProgress(curP);
+    relaxRaf = requestAnimationFrame(relax);
+  };
+  const down = (e) => {
+    if (done || btn.disabled) return;
+    if (e.cancelable) e.preventDefault();
+    cancelAnimationFrame(relaxRaf);
+    Snd.init(); if (Snd.ctx) Snd.ctx.resume();
+    t0 = performance.now() - curP * NEED;
+    btn.classList.add('pressing');
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick);
+  };
+  const up = () => {
+    if (done) return;
+    cancelAnimationFrame(raf);
+    btn.classList.remove('pressing');
+    cancelAnimationFrame(relaxRaf);
+    relaxRaf = requestAnimationFrame(relax);
+  };
   btn.addEventListener('pointerdown', down); addEventListener('pointerup', up); btn.addEventListener('pointerleave', up); btn.addEventListener('pointercancel', up);
   btn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); });
   btn.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
