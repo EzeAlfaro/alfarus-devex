@@ -19,14 +19,17 @@ import {
 } from "./mission.js";
 import { createWalletFromEnv, loadEnv, resolveNetwork, waitForTx } from "./node.js";
 
+const EXPECTED_ASTEROID_BRIEF_HASH =
+  "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda";
+
 function findBriefFile(): string {
   for (const p of [
-    resolve(process.cwd(), "../docs/missions/asteroid-demo-brief.md"),
-    resolve(process.cwd(), "docs/missions/asteroid-demo-brief.md"),
+    resolve(process.cwd(), "../x402/missions/asteroid-demo.json"),
+    resolve(process.cwd(), "x402/missions/asteroid-demo.json"),
   ]) {
     if (existsSync(p)) return p;
   }
-  throw new Error("Could not find docs/missions/asteroid-demo-brief.md");
+  throw new Error("Could not find x402/missions/asteroid-demo.json");
 }
 
 function contributorAddress(seedByte: string): string {
@@ -47,15 +50,23 @@ async function main(): Promise<void> {
   const ezeEnterpriseAddress = serializeAddressObj(pubKeyAddress(ezePaymentHash), 0);
 
   const briefPath = findBriefFile();
-  const briefContent = readFileSync(briefPath, "utf-8");
+  const briefContent = readFileSync(briefPath, "utf-8").replace(/\r\n/g, "\n");
   const briefHashHex = computeBriefHash(briefContent);
+  if (briefHashHex !== EXPECTED_ASTEROID_BRIEF_HASH) {
+    throw new Error(
+      `Unexpected asteroid-demo.json brief hash: ${briefHashHex} !== ${EXPECTED_ASTEROID_BRIEF_HASH}`,
+    );
+  }
 
-  console.log("[1/5] Opening mission 'asteroid-demo' (2 shards x 10 ADA, deadline +7 days)...");
+  console.log(
+    `[1/5] Opening mission 'asteroid-demo' (currency=Ada, brief=${briefHashHex.slice(0, 16)}..., 2 shards x 10 ADA, deadline +7 days)...`,
+  );
   const opened = await openMission({
     provider,
     network,
     wallet,
     briefHashHex,
+    currency: { kind: "ada" },
     shardCount: 2,
     lovelacePerShard: 10_000_000n,
     claimedBytesLength: 2,
@@ -162,7 +173,8 @@ async function main(): Promise<void> {
     ...existing,
     missionPool: {
       missionName: "asteroid-demo",
-      briefPath: "docs/missions/asteroid-demo-brief.md",
+      briefPath: "x402/missions/asteroid-demo.json",
+      currency: "ADA",
       briefHash: briefHashHex,
       seedUtxo: opened.seedUtxo,
       policyId: opened.scripts.policyId,

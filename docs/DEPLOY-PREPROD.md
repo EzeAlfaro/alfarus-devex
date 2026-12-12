@@ -65,20 +65,28 @@
 
 ## 4. Mission Pool (`"asteroid-demo"`, `spec/first-light.md §9`)
 
-- **Policy ID / Script Hash:** [`4ccf70647b4d05449c2363e6a85875808624e1a7aea92aae5912dd06`](https://preprod.cardanoscan.io/tokenPolicy/4ccf70647b4d05449c2363e6a85875808624e1a7aea92aae5912dd06)
-- **Script Address:** [`addr_test1wpxv7ury0dxs23yuyd37d2zcwkqgvf8p57h2j24wtyfd6ps9vl8e0`](https://preprod.cardanoscan.io/address/addr_test1wpxv7ury0dxs23yuyd37d2zcwkqgvf8p57h2j24wtyfd6ps9vl8e0)
-- **Seed UTxO:** `bf7ffb9248a39f6da8d3f113806518160fda245c434e22d9613a2a9305da3359#2`
-- **Brief ([`asteroid-demo-brief.md`](missions/asteroid-demo-brief.md)) `blake2b_256`:** `391b535de1d80e4939e5612df564536ed9e38500e02ade78c396ad492f12c612`
+### Activo (`df2eddc`, `currency = Ada`, brief `x402/missions/asteroid-demo.json`)
+
+- **Policy ID / Script Hash:** [`a2ff60b76394be5b42abc18bd15b83963a782d112758d9ce87e3cbfa`](https://preprod.cardanoscan.io/tokenPolicy/a2ff60b76394be5b42abc18bd15b83963a782d112758d9ce87e3cbfa)
+- **Script Address:** [`addr_test1wz307c9hvw2tuk6z40qch52mswtr57pdzyn43kwwsl3uh7sx4lfx2`](https://preprod.cardanoscan.io/address/addr_test1wz307c9hvw2tuk6z40qch52mswtr57pdzyn43kwwsl3uh7sx4lfx2)
+- **Seed UTxO:** `901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9#0`
+- **Currency:** `Ada` (`Constr 0 []`)
+- **Brief ([`x402/missions/asteroid-demo.json`](../x402/missions/asteroid-demo.json)) `blake2b_256`:** `835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda`
 - **4-Leaf Merkle Root (Shard 0):** `0fa65fed173934d77023c233ff69382dd44220dccd08aeed29d8317cd5192ea2`
-- **Shards:** 2 × `10 ADA` (`0000`, `0001`), `claimed` inicial `0x0000`, `deadline` = `+7 días` (`1797596769000` POSIX ms)
+- **Shards:** 2 × `10 ADA` (`0000`, `0001`), `claimed` inicial `0x0000`, `deadline` = `+7 días` (`1797647549000` POSIX ms)
 
 | Step | Action | Result | Transaction Hash (Cardanoscan Preprod) |
 |---|---|---|---|
-| 1 | `Open` (`2 shards × 10 ADA`, `claimed = 0x0000`, `committee = Eze`) | Confirmed | [`7354b1608ae4abcb466417ae86b28f53c00bb4e563c4209b5ecd8cd68a5cbaf4`](https://preprod.cardanoscan.io/transaction/7354b1608ae4abcb466417ae86b28f53c00bb4e563c4209b5ecd8cd68a5cbaf4) |
-| 2 | `Publish { root }` (4 hojas `≥ 1.5 ADA`, Shard 0) | Confirmed | [`eca852bee8a8678d20ad7fdbaa723345665e2644b4b0b6d12a64cfc8f5f8d626`](https://preprod.cardanoscan.io/transaction/eca852bee8a8678d20ad7fdbaa723345665e2644b4b0b6d12a64cfc8f5f8d626) |
-| 3 | `ClaimShare` hoja 0 (`2 ADA` → base Eze, bitmap `0x8000`) | Confirmed | [`10cfaf3e38e399ddc17b8a8ce7110c1f8bcad803a40d2c81ae9f9bc96dadfd50`](https://preprod.cardanoscan.io/transaction/10cfaf3e38e399ddc17b8a8ce7110c1f8bcad803a40d2c81ae9f9bc96dadfd50) |
-| 4 | `ClaimShare` hoja 1 (`2 ADA` → enterprise Eze, bitmap `0xc000`) | Confirmed | [`29abdcb9e90553fb42f7f3358c404fc90a33cc8f883c0bd577622cdc0d4c918c`](https://preprod.cardanoscan.io/transaction/29abdcb9e90553fb42f7f3358c404fc90a33cc8f883c0bd577622cdc0d4c918c) |
+| 1 | `Open` (`2 shards × 10 ADA`, `currency = Ada`, `claimed = 0x0000`, `committee = Eze`) | Confirmed | [`799e7174acbad37b417bca20cd71b5a422ca4c48269708a13081941c85ead818`](https://preprod.cardanoscan.io/transaction/799e7174acbad37b417bca20cd71b5a422ca4c48269708a13081941c85ead818) |
+| 2 | `Publish { root }` (4 hojas `≥ 1.5 ADA`, Shard 0) | Confirmed | [`f71debcc4607cb7e624262827d03510b01e72710de0cf514c4054e87dce2f433`](https://preprod.cardanoscan.io/transaction/f71debcc4607cb7e624262827d03510b01e72710de0cf514c4054e87dce2f433) |
+| 3 | `ClaimShare` hoja 0 (`2 ADA` → base Eze, bitmap `0x8000`) | Confirmed | [`82f9f4957bd167e4299c053a6b603b753be887494e425641f76458c67c4c2e5c`](https://preprod.cardanoscan.io/transaction/82f9f4957bd167e4299c053a6b603b753be887494e425641f76458c67c4c2e5c) |
+| 4 | `ClaimShare` hoja 1 (`2 ADA` → enterprise Eze, bitmap `0xc000`) | Confirmed | [`93d9b47f27856a8cb84c781931e921a0a2b7d070561f8a51a8d462be9b513c6e`](https://preprod.cardanoscan.io/transaction/93d9b47f27856a8cb84c781931e921a0a2b7d070561f8a51a8d462be9b513c6e) |
 | 5 | Repetir `ClaimShare` hoja 0 sobre `0xc000` | **Rejected (verified)** | Rechazado on-chain (`!bytearray.test_bit(d.claimed, index)`) |
+
+### Histórico (v0, solo ADA, reemplazada)
+
+- **Policy ID / Script Hash:** [`4ccf70647b4d05449c2363e6a85875808624e1a7aea92aae5912dd06`](https://preprod.cardanoscan.io/tokenPolicy/4ccf70647b4d05449c2363e6a85875808624e1a7aea92aae5912dd06) · **Address:** [`addr_test1wpxv7ury0dxs23yuyd37d2zcwkqgvf8p57h2j24wtyfd6ps9vl8e0`](https://preprod.cardanoscan.io/address/addr_test1wpxv7ury0dxs23yuyd37d2zcwkqgvf8p57h2j24wtyfd6ps9vl8e0)
+- **Open:** [`7354b160...`](https://preprod.cardanoscan.io/transaction/7354b1608ae4abcb466417ae86b28f53c00bb4e563c4209b5ecd8cd68a5cbaf4) · **Publish:** [`eca852be...`](https://preprod.cardanoscan.io/transaction/eca852bee8a8678d20ad7fdbaa723345665e2644b4b0b6d12a64cfc8f5f8d626) · **Claims:** [`10cfaf3e...`](https://preprod.cardanoscan.io/transaction/10cfaf3e38e399ddc17b8a8ce7110c1f8bcad803a40d2c81ae9f9bc96dadfd50), [`29abdcb9...`](https://preprod.cardanoscan.io/transaction/29abdcb9e90553fb42f7f3358c404fc90a33cc8f883c0bd577622cdc0d4c918c)
 
 ---
 

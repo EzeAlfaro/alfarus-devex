@@ -66,18 +66,34 @@ describe("First Light mission_pool off-chain", () => {
     expect(setClaimedBit("2000", 2)).toBe("2000");
   });
 
-  it("round-trips MissionShard datum, shard names, and brief hashes", () => {
-    const datum = {
+  it("round-trips MissionShard datum (Ada and native Token), shard names, and brief hashes", () => {
+    const adaDatum = {
       brief: computeBriefHash("Asteroid 2026-FL4 orbital refinement mission brief"),
+      currency: { kind: "ada" as const },
       root: MISSION_NO_ROOT_HEX,
       shard: 1,
       claimedHex: "0000",
       committee: { kind: "key" as const, hash: "ab".repeat(28) },
       deadlineMs: 1_800_000_000_000,
     };
-    const cbor = encodeMissionShardDatum(datum);
-    const decoded = decodeMissionShardDatum(serializeData(cbor, "Mesh"));
-    expect(decoded).toEqual(datum);
+    const adaDecoded = decodeMissionShardDatum(
+      serializeData(encodeMissionShardDatum(adaDatum), "Mesh"),
+    );
+    expect(adaDecoded).toEqual(adaDatum);
+
+    const tokenDatum = {
+      brief: adaDatum.brief,
+      currency: { kind: "token" as const, policy: "cd".repeat(28), name: "5553444d" },
+      root: MISSION_NO_ROOT_HEX,
+      shard: 0,
+      claimedHex: "0000",
+      committee: { kind: "key" as const, hash: "ab".repeat(28) },
+      deadlineMs: 1_800_000_000_000,
+    };
+    const tokenDecoded = decodeMissionShardDatum(
+      serializeData(encodeMissionShardDatum(tokenDatum), "Mesh"),
+    );
+    expect(tokenDecoded).toEqual(tokenDatum);
     expect(shardNameHex(0)).toBe("0000");
     expect(shardNameHex(1)).toBe("0001");
   });

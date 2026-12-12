@@ -134,6 +134,7 @@ export type FirstLightDeploymentRecord = {
   missionPool?: {
     missionName: string;
     briefPath: string;
+    currency?: string;
     briefHash: string;
     seedUtxo: SeedUtxo;
     policyId: string;

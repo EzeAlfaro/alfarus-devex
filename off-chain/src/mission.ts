@@ -48,8 +48,13 @@ import { addressToPlutusData, chainTime } from "./settings.js";
 export const MISSION_NO_ROOT_HEX = "00".repeat(32);
 export const MISSION_DEFAULT_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
+export type MissionCurrency =
+  | { kind: "ada" }
+  | { kind: "token"; policy: string; name: string };
+
 export type MissionShardDatum = {
   brief: string;
+  currency: MissionCurrency;
   root: string;
   shard: number;
   claimedHex: string;
@@ -229,10 +234,35 @@ export function setClaimedBit(claimedHex: string, index: number): string {
   return bytesToHex(bytes);
 }
 
-/** Encode `MissionShard` datum (`Constr 0 [brief, root, shard, claimed, committee, deadline]`). */
+export function encodeCurrencyData(currency: MissionCurrency): Data {
+  if (currency.kind === "ada") {
+    return mConStr0([]);
+  }
+  const cleanName = currency.name.trim().toLowerCase().replace(/^0x/, "");
+  if (cleanName.length % 2 !== 0 || (cleanName.length > 0 && !/^[0-9a-f]+$/.test(cleanName))) {
+    throw new Error("Currency token name must be even-length hex");
+  }
+  return mConStr1([normalizeHex(currency.policy), cleanName]);
+}
+
+function decodeCurrencyData(obj: PlutusJson | undefined): MissionCurrency {
+  const idx = Number(obj?.constructor ?? -1);
+  if (idx === 0) return { kind: "ada" };
+  if (idx === 1 && (obj?.fields?.length ?? 0) >= 2) {
+    return {
+      kind: "token",
+      policy: String(obj!.fields![0]!.bytes),
+      name: String(obj!.fields![1]!.bytes),
+    };
+  }
+  throw new Error("Malformed Currency datum in MissionShard");
+}
+
+/** Encode `MissionShard` datum (`Constr 0 [brief, currency, root, shard, claimed, committee, deadline]`). */
 export function encodeMissionShardDatum(datum: MissionShardDatum): Data {
   return mConStr0([
     normalizeHex(datum.brief),
+    encodeCurrencyData(datum.currency),
     normalizeHex(datum.root),
     BigInt(datum.shard),
     normalizeHex(datum.claimedHex),
@@ -252,10 +282,10 @@ type PlutusJson = {
 export function decodeMissionShardDatum(datumCbor: string): MissionShardDatum {
   const root = deserializeDatum<PlutusJson>(datumCbor);
   const f = root.fields ?? [];
-  if (Number(root.constructor) !== 0 || f.length < 6) {
+  if (Number(root.constructor) !== 0 || f.length < 7) {
     throw new Error("Malformed MissionShard datum");
   }
-  const cred = f[4];
+  const cred = f[5];
   const credKind = Number(cred?.constructor ?? -1);
   const credHash = cred?.fields?.[0]?.bytes;
   if ((credKind !== 0 && credKind !== 1) || !credHash) {
@@ -263,11 +293,12 @@ export function decodeMissionShardDatum(datumCbor: string): MissionShardDatum {
   }
   return {
     brief: String(f[0]!.bytes),
-    root: String(f[1]!.bytes),
-    shard: Number(f[2]!.int),
-    claimedHex: String(f[3]!.bytes),
+    currency: decodeCurrencyData(f[1]),
+    root: String(f[2]!.bytes),
+    shard: Number(f[3]!.int),
+    claimedHex: String(f[4]!.bytes),
     committee: { kind: credKind === 0 ? "key" : "script", hash: credHash },
-    deadlineMs: Number(f[5]!.int),
+    deadlineMs: Number(f[6]!.int),
   };
 }
 
@@ -316,8 +347,10 @@ export async function openMission(input: {
   network: NetworkInput;
   wallet: TxWallet;
   briefHashHex: string;
+  currency?: MissionCurrency;
   shardCount?: number;
   lovelacePerShard?: bigint;
+  tokenAmountPerShard?: bigint;
   claimedBytesLength?: number;
   committeeVkh?: string;
   deadlineMs?: number;
@@ -328,15 +361,21 @@ export async function openMission(input: {
   seedUtxo: SeedUtxo;
   deadlineMs: number;
   claimedHex: string;
+  currency: MissionCurrency;
 }> {
+  const currency: MissionCurrency = input.currency ?? { kind: "ada" };
   const shardCount = input.shardCount ?? 2;
-  const lovelacePerShard = input.lovelacePerShard ?? 10_000_000n;
+  const lovelacePerShard =
+    input.lovelacePerShard ?? (currency.kind === "ada" ? 10_000_000n : 2_000_000n);
   const claimedBytesLength = input.claimedBytesLength ?? 2;
   if (!Number.isInteger(shardCount) || shardCount < 1) {
     throw new Error(`shardCount must be >= 1, got ${shardCount}`);
   }
   if (!Number.isInteger(claimedBytesLength) || claimedBytesLength < 1) {
     throw new Error(`claimedBytesLength must be >= 1, got ${claimedBytesLength}`);
+  }
+  if (currency.kind === "token" && (!input.tokenAmountPerShard || input.tokenAmountPerShard <= 0n)) {
+    throw new Error("tokenAmountPerShard must be > 0 when currency is a native token");
   }
 
   const builder = new TxBuilder({ network: input.network, provider: input.provider });
@@ -353,6 +392,8 @@ export async function openMission(input: {
   const deadlineMs = input.deadlineMs ?? nowChain + MISSION_DEFAULT_DURATION_MS;
   const claimedHex = "00".repeat(claimedBytesLength);
   const briefHex = normalizeHex(input.briefHashHex);
+  const currencyUnit =
+    currency.kind === "token" ? normalizeHex(currency.policy) + currency.name : null;
 
   const mintAssets: Record<string, bigint> = {};
   const shardOutputs = [];
@@ -361,19 +402,24 @@ export async function openMission(input: {
     mintAssets[assetName] = 1n;
     const datum: MissionShardDatum = {
       brief: briefHex,
+      currency,
       root: MISSION_NO_ROOT_HEX,
       shard: s,
       claimedHex,
       committee: { kind: "key", hash: committeeHash },
       deadlineMs,
     };
+    const value: Record<string, bigint> = {
+      lovelace: lovelacePerShard,
+      [scripts.policyId + assetName]: 1n,
+    };
+    if (currencyUnit && input.tokenAmountPerShard) {
+      value[currencyUnit] = input.tokenAmountPerShard;
+    }
     shardOutputs.push(
       output({
         address: scripts.address,
-        value: {
-          lovelace: lovelacePerShard,
-          [scripts.policyId + assetName]: 1n,
-        },
+        value,
         datum: { type: "inline", data: encodeMissionShardDatum(datum) },
         label: `missionShard${s}`,
       }),
@@ -394,7 +440,7 @@ export async function openMission(input: {
     { payer: input.wallet },
   );
 
-  return { built, scripts, seedUtxo, deadlineMs, claimedHex };
+  return { built, scripts, seedUtxo, deadlineMs, claimedHex, currency };
 }
 
 export class MissionPoolContract {
@@ -468,21 +514,20 @@ export class MissionPoolContract {
     return { built, datum: nextDatum };
   }
 
-  /** Claim one payout line `{ index, beneficiary, amount }` using its Merkle proof. */
+  /**
+   * Claim one payout line `{ index, beneficiary, amount }` using its Merkle proof.
+   * For token missions, the shard preserves all its ADA (`keeps_ada`) and the
+   * caller provides `beneficiaryMinAda` (default 1.5 ADA) for the payout output.
+   */
   async claimShare(params: {
     shardUtxo: UTxO;
     leaf: MissionLeaf;
     proof: MerkleStep[];
+    beneficiaryMinAda?: bigint;
     nowMs?: number;
   }): Promise<{ built: BuiltTx; nextDatum: MissionShardDatum }> {
     const datum = decodeMissionShardDatum(params.shardUtxo.output.plutusData!);
     const inLovelace = utxoLovelace(params.shardUtxo);
-    const outLovelace = inLovelace - params.leaf.amountLovelace;
-    if (outLovelace < 0n) {
-      throw new Error(
-        `Shard UTxO has ${inLovelace} lovelace, cannot pay ${params.leaf.amountLovelace}`,
-      );
-    }
 
     const nextDatum: MissionShardDatum = {
       ...datum,
@@ -490,6 +535,41 @@ export class MissionPoolContract {
     };
     const shardAssetName = shardNameHex(datum.shard);
     const shardUnit = this.scripts.policyId + shardAssetName;
+
+    let shardOutValue: Record<string, bigint>;
+    let beneficiaryOutValue: Record<string, bigint>;
+
+    if (datum.currency.kind === "ada") {
+      const outLovelace = inLovelace - params.leaf.amountLovelace;
+      if (outLovelace < 0n) {
+        throw new Error(
+          `Shard UTxO has ${inLovelace} lovelace, cannot pay ${params.leaf.amountLovelace}`,
+        );
+      }
+      shardOutValue = { lovelace: outLovelace, [shardUnit]: 1n };
+      beneficiaryOutValue = { lovelace: params.leaf.amountLovelace };
+    } else {
+      const currencyUnit = datum.currency.policy + datum.currency.name;
+      const inToken = BigInt(
+        params.shardUtxo.output.amount.find((a) => a.unit === currencyUnit)?.quantity ?? "0",
+      );
+      const outToken = inToken - params.leaf.amountLovelace;
+      if (outToken < 0n) {
+        throw new Error(
+          `Shard UTxO has ${inToken} units of ${currencyUnit}, cannot pay ${params.leaf.amountLovelace}`,
+        );
+      }
+      // keeps_ada: shard retains its own ADA; claimant covers beneficiary min-ADA.
+      shardOutValue = {
+        lovelace: inLovelace,
+        [shardUnit]: 1n,
+        ...(outToken > 0n ? { [currencyUnit]: outToken } : {}),
+      };
+      beneficiaryOutValue = {
+        lovelace: params.beneficiaryMinAda ?? 1_500_000n,
+        [currencyUnit]: params.leaf.amountLovelace,
+      };
+    }
 
     const rawNow = params.nowMs ?? (await chainTime(this.provider));
     const fromMs = this.alignSlotTimeMs(rawNow);
@@ -514,13 +594,13 @@ export class MissionPoolContract {
         }),
         output({
           address: this.scripts.address,
-          value: { lovelace: outLovelace, [shardUnit]: 1n },
+          value: shardOutValue,
           datum: { type: "inline", data: encodeMissionShardDatum(nextDatum) },
           label: "missionShardNext",
         }),
         output({
           address: params.leaf.beneficiary,
-          value: { lovelace: params.leaf.amountLovelace },
+          value: beneficiaryOutValue,
           label: `missionPayout${params.leaf.index}`,
         }),
         validity({ from: fromMs, until }),
