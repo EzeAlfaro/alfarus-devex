@@ -27,6 +27,7 @@ site: _install
     @npx tsc -b && VITE_KOIOS_URL=/api/koios npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
     @cp -R ../promo/. dist-site/
     @rm -f dist-site/README.md dist-site/clips/README.md
+    @node scripts/agent-catalog.mjs
     @echo "site ready in frontend/dist-site (story at /, app at /app/)"
 
 [windows]
@@ -35,6 +36,7 @@ site: _install
     npx tsc -b; $env:VITE_KOIOS_URL='/api/koios'; npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
     Copy-Item -Recurse -Force ../promo/* dist-site/
     Remove-Item -Force -ErrorAction SilentlyContinue dist-site/README.md, dist-site/clips/README.md
+    node scripts/agent-catalog.mjs
     Write-Host "site ready in frontend/dist-site (story at /, app at /app/)"
 
 # Publish the site with its Koios proxy (run from here so functions/ is picked up).

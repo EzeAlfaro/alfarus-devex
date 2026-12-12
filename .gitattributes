@@ -1,0 +1,2 @@
+# Mission briefs are fingerprinted on-chain byte for byte: never convert line endings.
+x402/missions/*.json -text

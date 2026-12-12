@@ -45,6 +45,8 @@ the alarm.** The demo proves it on the template's own gift card, unmodified.
 - **The story**: https://first-light-2wa.pages.dev, an immersive scroll film (also plays itself with captions, EN/ES), with every transaction linked.
 - **The app**: https://first-light-2wa.pages.dev/app/, the reference client: explore programs and missions, submit a sealed report, triage as the committee, guardians, hunters. "View as" any role without a wallet.
 
+- **For agents**: [`/llms.txt`](https://first-light-2wa.pages.dev/llms.txt) (how to take part), [`/missions.json`](https://first-light-2wa.pages.dev/missions.json) (catalog with on-chain addresses and brief fingerprints), `/briefs/<id>.json` (each brief, byte for byte what is fingerprinted on-chain).
+
 Built with `just -f frontend/Justfile site` (the story in [`promo/`](promo/) at `/`, the app at `/app/`).
 
 ## Deployed on preprod
