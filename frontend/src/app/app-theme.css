@@ -9,19 +9,19 @@
  */
 
 .fla-root {
-  --a-night: #080c22;
-  --a-night-2: #0f1430;
-  --a-night-3: #161c3d;
-  --a-surface: #0e1330;
-  --a-surface-2: #131a3a;
-  --a-parchment: #eceae4;
-  --a-dim: #a7a9b8;
-  --a-mist: #7d8199;
-  --a-gold: #f2c46d;
-  --a-teal: #6fd3b0;
-  --a-alarm: #ff6b5e;
-  --a-line: rgba(255, 255, 255, 0.08);
-  --a-line-strong: rgba(255, 255, 255, 0.14);
+  --a-night: #0b0c0e;
+  --a-night-2: #111215;
+  --a-night-3: #1c1e24;
+  --a-surface: #131418;
+  --a-surface-2: #181a1f;
+  --a-parchment: #e8e8ea;
+  --a-dim: #a1a3ab;
+  --a-mist: #74777f;
+  --a-gold: #e2b24f;
+  --a-teal: #3fb68b;
+  --a-alarm: #f0574c;
+  --a-line: rgba(255, 255, 255, 0.07);
+  --a-line-strong: rgba(255, 255, 255, 0.13);
   --a-display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --a-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --a-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -32,12 +32,12 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.fla-root ::selection { background: rgba(242, 196, 109, 0.35); }
+.fla-root ::selection { background: rgba(226, 178, 79, 0.35); }
 .fla-root :focus-visible { outline: 2px solid var(--a-gold); outline-offset: 2px; }
 
 /* ---------- top bar ---------- */
 .fla-root .fla-topbar {
-  background: rgba(8, 12, 34, 0.92);
+  background: rgba(11, 12, 14, 0.9);
   border-bottom: 1px solid var(--a-line);
   backdrop-filter: blur(8px);
   padding-top: 0.7rem;
@@ -187,9 +187,9 @@
   gap: 0.3rem;
   border: 1px solid transparent;
 }
-.fla-root .fla-pill-teal { color: var(--a-teal); background: rgba(111, 211, 176, 0.1); border-color: rgba(111, 211, 176, 0.25); }
-.fla-root .fla-pill-gold { color: var(--a-gold); background: rgba(242, 196, 109, 0.1); border-color: rgba(242, 196, 109, 0.28); }
-.fla-root .fla-pill-alarm { color: var(--a-alarm); background: rgba(255, 107, 94, 0.1); border-color: rgba(255, 107, 94, 0.3); }
+.fla-root .fla-pill-teal { color: var(--a-teal); background: rgba(63, 182, 139, 0.1); border-color: rgba(63, 182, 139, 0.25); }
+.fla-root .fla-pill-gold { color: var(--a-gold); background: rgba(226, 178, 79, 0.1); border-color: rgba(226, 178, 79, 0.28); }
+.fla-root .fla-pill-alarm { color: var(--a-alarm); background: rgba(240, 87, 76, 0.1); border-color: rgba(240, 87, 76, 0.3); }
 .fla-root .fla-pill-muted { color: var(--a-dim); background: rgba(255, 255, 255, 0.05); border-color: var(--a-line); }
 
 /* ---------- buttons ---------- */
@@ -200,8 +200,8 @@
   min-height: 36px;
   letter-spacing: 0;
 }
-.fla-root .fla-btn-gold { background: var(--a-gold); color: #1a1405; font-weight: 600; }
-.fla-root .fla-btn-gold:hover:not(:disabled) { background: #f6d28c; }
+.fla-root .fla-btn-gold { background: var(--a-gold); color: #17130a; font-weight: 600; }
+.fla-root .fla-btn-gold:hover:not(:disabled) { background: #ecc46f; }
 .fla-root .fla-btn-ghost { background: transparent; border: 1px solid var(--a-line-strong); color: var(--a-parchment); }
 .fla-root .fla-btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.24); }
 .fla-root .fla-wallet-pill { border-radius: 8px; }
@@ -209,8 +209,8 @@
 /* ---------- notices ---------- */
 .fla-root .fla-snapshot-banner,
 .fla-root .fla-warning-box {
-  background: rgba(242, 196, 109, 0.07);
-  border: 1px solid rgba(242, 196, 109, 0.22);
+  background: rgba(226, 178, 79, 0.07);
+  border: 1px solid rgba(226, 178, 79, 0.22);
   border-radius: 8px;
   color: var(--a-dim);
   font: 400 0.84rem/1.5 var(--a-body);
@@ -230,7 +230,7 @@
 .fla-root .fla-table td { font-size: 0.85rem; border-bottom: 1px solid var(--a-line); }
 .fla-root .fla-table tr:last-child td { border-bottom: 0; }
 .fla-root .fla-table tr:hover td { background: rgba(255, 255, 255, 0.02); }
-.fla-root .fla-code-box { background: #060918; border: 1px solid var(--a-line); border-radius: 8px; }
+.fla-root .fla-code-box { background: #08090b; border: 1px solid var(--a-line); border-radius: 8px; }
 .fla-root .fla-code-box pre,
 .fla-root .fla-hash-stack,
 .fla-root .fla-mono { font-family: var(--a-mono); font-size: 0.8rem; }
@@ -261,8 +261,8 @@
 .fla-root .fla-field select:focus,
 .fla-root .fla-field textarea:focus,
 .fla-root .fla-textarea:focus {
-  border-color: rgba(242, 196, 109, 0.6);
-  box-shadow: 0 0 0 3px rgba(242, 196, 109, 0.12);
+  border-color: rgba(226, 178, 79, 0.6);
+  box-shadow: 0 0 0 3px rgba(226, 178, 79, 0.12);
   outline: none;
 }
 
