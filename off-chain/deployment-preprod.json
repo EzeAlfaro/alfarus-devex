@@ -121,5 +121,66 @@
     "dataTxHash": "0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3",
     "verifyTxHash": "16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72",
     "commitment": "2bd8d611e69175ab6e526f02656ae3a4f317d38d7b8cdee7a15d0ba777c76e0f"
+  },
+  "missionPools": {
+    "asteroid-demo": {
+      "missionName": "asteroid-demo",
+      "briefPath": "x402/missions/asteroid-demo.json",
+      "currency": "ADA",
+      "briefHash": "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda",
+      "seedUtxo": {
+        "txHash": "901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9",
+        "outputIndex": 0
+      },
+      "policyId": "a2ff60b76394be5b42abc18bd15b83963a782d112758d9ce87e3cbfa",
+      "address": "addr_test1wz307c9hvw2tuk6z40qch52mswtr57pdzyn43kwwsl3uh7sx4lfx2",
+      "shardCount": 2,
+      "lovelacePerShard": "10000000",
+      "deadlineMs": 1797647549000,
+      "merkleRoot": "0fa65fed173934d77023c233ff69382dd44220dccd08aeed29d8317cd5192ea2",
+      "openTxHash": "799e7174acbad37b417bca20cd71b5a422ca4c48269708a13081941c85ead818",
+      "publishTxHash": "f71debcc4607cb7e624262827d03510b01e72710de0cf514c4054e87dce2f433",
+      "claim1TxHash": "82f9f4957bd167e4299c053a6b603b753be887494e425641f76458c67c4c2e5c",
+      "claim2TxHash": "93d9b47f27856a8cb84c781931e921a0a2b7d070561f8a51a8d462be9b513c6e",
+      "duplicateClaimRejected": true
+    },
+    "crypto-break": {
+      "missionName": "crypto-break",
+      "briefPath": "x402/missions/crypto-break.json",
+      "currency": "ADA",
+      "briefHash": "94cd775880b80702d4ef8e0f7580e73b9543ddbf0e118d847946798579a31c4d",
+      "seedUtxo": {
+        "txHash": "28bce0c4237b8105fc78c30af62793fb46105b3098456486393a56ec88b60ada",
+        "outputIndex": 1
+      },
+      "policyId": "3af41e5f46b4dfc338e61690f150ac2d681f15e32a99f295425949a1",
+      "address": "addr_test1wqa0g8jlg66dlsecuctfpu2s4skks8c4uv4fnu54gfv5nggwzvrv9",
+      "shardCount": 2,
+      "lovelacePerShard": "10000000",
+      "deadlineMs": 1797650231000,
+      "merkleRoot": "0fa65fed173934d77023c233ff69382dd44220dccd08aeed29d8317cd5192ea2",
+      "openTxHash": "8051225c6860948e05a88590767916152f88ca0afd0468564fcce3a46cfee141",
+      "publishTxHash": "f4fde44095aa064073a6b47da9a8ebd4b38c8d222d24524f25e96325885a66f1",
+      "claim1TxHash": "6c05a1e94b9900852052cb66959154b19b63c906b6baed1d5536912cb9185514"
+    },
+    "antibiotic-demo": {
+      "missionName": "antibiotic-demo",
+      "briefPath": "x402/missions/antibiotic-demo.json",
+      "currency": "ADA",
+      "briefHash": "6ac91ef82a262dbfd8803f06e8654ea625a31737c7fb72cc1a1190c359a2cc37",
+      "seedUtxo": {
+        "txHash": "dab4abf50d3dece852122249b91d14a5d711157e87f07490e37532541c42faab",
+        "outputIndex": 0
+      },
+      "policyId": "782bf2b09a51695c7ffb563dd5b21e9ff40b21ce33f7f98d8b6606e4",
+      "address": "addr_test1wpuzhu4snfgkjhrlldtrm4djr60lgzepecel07vd3dnqdeq5xkadn",
+      "shardCount": 2,
+      "lovelacePerShard": "10000000",
+      "deadlineMs": 1797650326000,
+      "merkleRoot": "0fa65fed173934d77023c233ff69382dd44220dccd08aeed29d8317cd5192ea2",
+      "openTxHash": "f558dc102ff6cb25bc678a373a2ca4957e97c5afcd826f2ff2e4172c670a6f21",
+      "publishTxHash": "c678130b7a2d0c79d2799e73b5c0e1274acd1e382f9b3d11064beca816ac7ce2",
+      "claim1TxHash": "030ad6eac643c854c94a9e2e65cf5af8faaec7f0d326b3bc11c5bfc719673964"
+    }
   }
 }

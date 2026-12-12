@@ -5,6 +5,7 @@ import { pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 
 import {
   loadFirstLightDeployment,
+  type MissionPoolDeploymentRecord,
   saveFirstLightDeployment,
 } from "./deploy-preprod.js";
 import { paymentKeyHashOfAddress } from "./first-light.js";
@@ -19,17 +20,62 @@ import {
 } from "./mission.js";
 import { createWalletFromEnv, loadEnv, resolveNetwork, waitForTx } from "./node.js";
 
-const EXPECTED_ASTEROID_BRIEF_HASH =
-  "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda";
+type MissionSpec = {
+  id: string;
+  briefRelPath: string;
+  expectedBriefHash: string;
+  claims: number;
+  verifyDuplicate: boolean;
+};
 
-function findBriefFile(): string {
-  for (const p of [
-    resolve(process.cwd(), "../x402/missions/asteroid-demo.json"),
-    resolve(process.cwd(), "x402/missions/asteroid-demo.json"),
-  ]) {
+const MISSION_SPECS: Record<string, MissionSpec> = {
+  "asteroid-demo": {
+    id: "asteroid-demo",
+    briefRelPath: "x402/missions/asteroid-demo.json",
+    expectedBriefHash: "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda",
+    claims: 2,
+    verifyDuplicate: true,
+  },
+  "crypto-break": {
+    id: "crypto-break",
+    briefRelPath: "x402/missions/crypto-break.json",
+    expectedBriefHash: "94cd775880b80702d4ef8e0f7580e73b9543ddbf0e118d847946798579a31c4d",
+    claims: 1,
+    verifyDuplicate: false,
+  },
+  "antibiotic-demo": {
+    id: "antibiotic-demo",
+    briefRelPath: "x402/missions/antibiotic-demo.json",
+    expectedBriefHash: "6ac91ef82a262dbfd8803f06e8654ea625a31737c7fb72cc1a1190c359a2cc37",
+    claims: 1,
+    verifyDuplicate: false,
+  },
+};
+
+function parseMissionArg(argv: string[]): MissionSpec {
+  let id = "asteroid-demo";
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!;
+    if (arg === "--mission" && argv[i + 1]) {
+      id = argv[++i]!;
+    } else if (arg.startsWith("--mission=")) {
+      id = arg.slice("--mission=".length);
+    } else if (!arg.startsWith("-")) {
+      id = arg;
+    }
+  }
+  const spec = MISSION_SPECS[id];
+  if (!spec) {
+    throw new Error(`Unknown mission '${id}'. Expected one of: ${Object.keys(MISSION_SPECS).join(", ")}`);
+  }
+  return spec;
+}
+
+function findBriefFile(relPath: string): string {
+  for (const p of [resolve(process.cwd(), "..", relPath), resolve(process.cwd(), relPath)]) {
     if (existsSync(p)) return p;
   }
-  throw new Error("Could not find x402/missions/asteroid-demo.json");
+  throw new Error(`Could not find ${relPath}`);
 }
 
 function contributorAddress(seedByte: string): string {
@@ -37,6 +83,7 @@ function contributorAddress(seedByte: string): string {
 }
 
 async function main(): Promise<void> {
+  const spec = parseMissionArg(process.argv.slice(2));
   const envRes = loadEnv();
   if (!envRes.ok) {
     throw new Error(`Missing env vars: ${envRes.missing.join(", ")}`);
@@ -49,17 +96,18 @@ async function main(): Promise<void> {
   // Second address controlled by Eze (enterprise address using Eze's same payment key).
   const ezeEnterpriseAddress = serializeAddressObj(pubKeyAddress(ezePaymentHash), 0);
 
-  const briefPath = findBriefFile();
+  const briefPath = findBriefFile(spec.briefRelPath);
   const briefContent = readFileSync(briefPath, "utf-8").replace(/\r\n/g, "\n");
   const briefHashHex = computeBriefHash(briefContent);
-  if (briefHashHex !== EXPECTED_ASTEROID_BRIEF_HASH) {
+  if (briefHashHex !== spec.expectedBriefHash) {
     throw new Error(
-      `Unexpected asteroid-demo.json brief hash: ${briefHashHex} !== ${EXPECTED_ASTEROID_BRIEF_HASH}`,
+      `Unexpected ${spec.id} brief hash: ${briefHashHex} !== ${spec.expectedBriefHash}`,
     );
   }
 
+  const totalSteps = 2 + spec.claims + (spec.verifyDuplicate ? 1 : 0);
   console.log(
-    `[1/5] Opening mission 'asteroid-demo' (currency=Ada, brief=${briefHashHex.slice(0, 16)}..., 2 shards x 10 ADA, deadline +7 days)...`,
+    `[1/${totalSteps}] Opening mission '${spec.id}' (currency=Ada, brief=${briefHashHex.slice(0, 16)}..., 2 shards x 10 ADA, deadline +7 days)...`,
   );
   const opened = await openMission({
     provider,
@@ -99,7 +147,7 @@ async function main(): Promise<void> {
   ];
   const tree = buildMerkleTree(leaves);
 
-  console.log(`[2/5] Publishing 4-leaf Merkle root on Shard 0 (root=${tree.root})...`);
+  console.log(`[2/${totalSteps}] Publishing 4-leaf Merkle root on Shard 0 (root=${tree.root})...`);
   const pubRes = await contract.publishRoot({
     shardUtxo: shard0Utxo,
     rootHex: tree.root,
@@ -113,7 +161,7 @@ async function main(): Promise<void> {
   const shard0Published = await contract.findShardUtxo(0);
   if (!shard0Published) throw new Error("Published Shard 0 UTxO not found");
 
-  console.log("[3/5] Claiming leaf 0 (2 ADA -> Eze base address)...");
+  console.log(`[3/${totalSteps}] Claiming leaf 0 (2 ADA -> Eze base address)...`);
   const claim1Res = await contract.claimShare({
     shardUtxo: shard0Published,
     leaf: leaves[0]!,
@@ -125,72 +173,84 @@ async function main(): Promise<void> {
   await waitForTx(provider, claim1TxHash, ezeAddress);
   console.log(`   claim #1 tx: ${cardanoscanPreprodTxUrl(claim1TxHash)}`);
 
-  const shard0After1 = await contract.findShardUtxo(0);
-  if (!shard0After1) throw new Error("Shard 0 after claim #1 not found");
-  const dAfter1 = decodeMissionShardDatum(shard0After1.output.plutusData!);
+  let latestShardUtxo = await contract.findShardUtxo(0);
+  if (!latestShardUtxo) throw new Error("Shard 0 after claim #1 not found");
+  const dAfter1 = decodeMissionShardDatum(latestShardUtxo.output.plutusData!);
   console.log(`   claimed bitmap after #1: 0x${dAfter1.claimedHex}`);
 
-  console.log("[4/5] Claiming leaf 1 (2 ADA -> Eze enterprise address)...");
-  const claim2Res = await contract.claimShare({
-    shardUtxo: shard0After1,
-    leaf: leaves[1]!,
-    proof: tree.getProof(1),
-  });
-  await claim2Res.built.sign();
-  await claim2Res.built.submit();
-  const claim2TxHash = claim2Res.built.txHash;
-  await waitForTx(provider, claim2TxHash, ezeAddress);
-  console.log(`   claim #2 tx: ${cardanoscanPreprodTxUrl(claim2TxHash)}`);
-
-  const shard0After2 = await contract.findShardUtxo(0);
-  if (!shard0After2) throw new Error("Shard 0 after claim #2 not found");
-  const dAfter2 = decodeMissionShardDatum(shard0After2.output.plutusData!);
-  console.log(`   claimed bitmap after #2: 0x${dAfter2.claimedHex}`);
-
-  console.log("[5/5] Attempting duplicate claim for leaf 0 (expecting on-chain rejection)...");
-  let duplicateClaimRejected = false;
-  try {
-    const dupBuilt = await contract.claimShare({
-      shardUtxo: shard0After2,
-      leaf: leaves[0]!,
-      proof: tree.getProof(0),
+  let claim2TxHash: string | undefined;
+  if (spec.claims >= 2) {
+    console.log(`[4/${totalSteps}] Claiming leaf 1 (2 ADA -> Eze enterprise address)...`);
+    const claim2Res = await contract.claimShare({
+      shardUtxo: latestShardUtxo,
+      leaf: leaves[1]!,
+      proof: tree.getProof(1),
     });
-    await dupBuilt.built.sign();
-    await dupBuilt.built.submit();
-    throw new Error("UNEXPECTED: duplicate claim succeeded when it must fail on-chain");
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.startsWith("UNEXPECTED:")) throw err;
-    duplicateClaimRejected = true;
-    console.log("   duplicate claim rejected (verified on-chain).");
+    await claim2Res.built.sign();
+    await claim2Res.built.submit();
+    claim2TxHash = claim2Res.built.txHash;
+    await waitForTx(provider, claim2TxHash, ezeAddress);
+    console.log(`   claim #2 tx: ${cardanoscanPreprodTxUrl(claim2TxHash)}`);
+
+    latestShardUtxo = await contract.findShardUtxo(0);
+    if (!latestShardUtxo) throw new Error("Shard 0 after claim #2 not found");
+    const dAfter2 = decodeMissionShardDatum(latestShardUtxo.output.plutusData!);
+    console.log(`   claimed bitmap after #2: 0x${dAfter2.claimedHex}`);
+  }
+
+  let duplicateClaimRejected: boolean | undefined;
+  if (spec.verifyDuplicate) {
+    console.log(
+      `[${totalSteps}/${totalSteps}] Attempting duplicate claim for leaf 0 (expecting on-chain rejection)...`,
+    );
+    try {
+      const dupBuilt = await contract.claimShare({
+        shardUtxo: latestShardUtxo,
+        leaf: leaves[0]!,
+        proof: tree.getProof(0),
+      });
+      await dupBuilt.built.sign();
+      await dupBuilt.built.submit();
+      throw new Error("UNEXPECTED: duplicate claim succeeded when it must fail on-chain");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.startsWith("UNEXPECTED:")) throw err;
+      duplicateClaimRejected = true;
+      console.log("   duplicate claim rejected (verified on-chain).");
+    }
   }
 
   const existing = loadFirstLightDeployment();
   if (!existing) {
     throw new Error("deployment-preprod.json not found; cannot attach missionPool section");
   }
+  const record: MissionPoolDeploymentRecord = {
+    missionName: spec.id,
+    briefPath: spec.briefRelPath,
+    currency: "ADA",
+    briefHash: briefHashHex,
+    seedUtxo: opened.seedUtxo,
+    policyId: opened.scripts.policyId,
+    address: opened.scripts.address,
+    shardCount: 2,
+    lovelacePerShard: "10000000",
+    deadlineMs: opened.deadlineMs,
+    merkleRoot: tree.root,
+    openTxHash,
+    publishTxHash,
+    claim1TxHash,
+    ...(claim2TxHash ? { claim2TxHash } : {}),
+    ...(duplicateClaimRejected !== undefined ? { duplicateClaimRejected } : {}),
+  };
   saveFirstLightDeployment({
     ...existing,
-    missionPool: {
-      missionName: "asteroid-demo",
-      briefPath: "x402/missions/asteroid-demo.json",
-      currency: "ADA",
-      briefHash: briefHashHex,
-      seedUtxo: opened.seedUtxo,
-      policyId: opened.scripts.policyId,
-      address: opened.scripts.address,
-      shardCount: 2,
-      lovelacePerShard: "10000000",
-      deadlineMs: opened.deadlineMs,
-      merkleRoot: tree.root,
-      openTxHash,
-      publishTxHash,
-      claim1TxHash,
-      claim2TxHash,
-      duplicateClaimRejected,
+    ...(spec.id === "asteroid-demo" ? { missionPool: record } : {}),
+    missionPools: {
+      ...(existing.missionPools ?? (existing.missionPool ? { "asteroid-demo": existing.missionPool } : {})),
+      [spec.id]: record,
     },
   });
-  console.log("\nUpdated deployment-preprod.json with asteroid-demo missionPool results.");
+  console.log(`\nUpdated deployment-preprod.json with ${spec.id} missionPools record.`);
 }
 
 main().catch((err) => {

@@ -63,6 +63,37 @@ const PREPROD_QUANTUM_CANARY_ADDRESS =
 
 export const PREPROD_DEPLOYMENT_FILE = resolve(process.cwd(), "deployment-preprod.json");
 
+export type MissionPoolDeploymentRecord = {
+  missionName: string;
+  briefPath: string;
+  currency?: string;
+  briefHash: string;
+  seedUtxo: SeedUtxo;
+  policyId: string;
+  address: string;
+  shardCount: number;
+  lovelacePerShard: string;
+  deadlineMs: number;
+  merkleRoot: string;
+  openTxHash: string;
+  publishTxHash: string;
+  claim1TxHash: string;
+  claim2TxHash?: string;
+  duplicateClaimRejected?: boolean;
+};
+
+export type X402RunRecord = {
+  missionId: string;
+  agentAddress: string;
+  payTo: string;
+  briefHash: string;
+  dataPriceLovelace?: string;
+  verifyPriceLovelace?: string;
+  dataTxHash: string;
+  verifyTxHash: string;
+  commitment: string;
+};
+
 export type FirstLightDeploymentRecord = {
   network: string;
   deployedAt: string;
@@ -131,24 +162,10 @@ export type FirstLightDeploymentRecord = {
     giftCardUnpauseTxHash?: string;
     giftCardRedeemTxHash?: string;
   };
-  missionPool?: {
-    missionName: string;
-    briefPath: string;
-    currency?: string;
-    briefHash: string;
-    seedUtxo: SeedUtxo;
-    policyId: string;
-    address: string;
-    shardCount: number;
-    lovelacePerShard: string;
-    deadlineMs: number;
-    merkleRoot: string;
-    openTxHash: string;
-    publishTxHash: string;
-    claim1TxHash: string;
-    claim2TxHash: string;
-    duplicateClaimRejected: boolean;
-  };
+  missionPool?: MissionPoolDeploymentRecord;
+  missionPools?: Record<string, MissionPoolDeploymentRecord>;
+  x402?: X402RunRecord;
+  x402Runs?: Record<string, X402RunRecord>;
 };
 
 export function loadFirstLightDeployment(
