@@ -14,7 +14,7 @@ interface ExploreViewProps {
 type CategoryFilter = "all" | "security" | "planetary-defense" | "medicine";
 type StatusFilter = "all" | ProgramStatus;
 
-export function ExploreView({ chain, role, onOpenProgram, onStartSubmit }: ExploreViewProps) {
+export function ExploreView({ chain, role, onOpenProgram }: ExploreViewProps) {
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [status, setStatus] = useState<StatusFilter>("all");
 
@@ -115,63 +115,80 @@ export function ExploreView({ chain, role, onOpenProgram, onStartSubmit }: Explo
         </div>
       </div>
 
-      {/* Program cards */}
-      <div className="fla-program-grid">
+      {/* Program directory: one row per program, like the Immunefi / HackerOne directories */}
+      <div className="fla-dir" role="table" aria-label="Programs">
+        <div className="fla-dir-head" role="row">
+          <span role="columnheader">Program</span>
+          <span role="columnheader">Status</span>
+          <span role="columnheader" className="num">In vault</span>
+          <span role="columnheader" className="num">Max reward</span>
+          <span role="columnheader" className="num">Total paid</span>
+          <span role="columnheader">Payout</span>
+          <span role="columnheader" aria-label="Actions" />
+        </div>
         {filtered.length === 0 ? (
-          <div className="fla-card">No programs match the selected category and status filters.</div>
+          <div className="fla-dir-empty">No programs match these filters.</div>
         ) : (
-          filtered.map((p) => (
-            <article key={p.id} className={`fla-card fla-program-card ${p.id === "rover-bounty" ? "is-bounty" : ""}`}>
-              <div className="fla-card-top">
-                <span className="fla-mono fla-mist" style={{ fontSize: "0.73rem", textTransform: "uppercase" }}>
-                  {p.categoryLabel}
-                </span>
-                {statusPill(p)}
-              </div>
-
-              <h2>{p.title}</h2>
-              <p className="fla-card-tagline">{p.tagline}</p>
-
-              <div className="fla-metrics-grid">
-                <div>
-                  <span>In Vault</span>
-                  <strong>{p.vaultRemainingAda.toLocaleString("en-US", { maximumFractionDigits: 2 })} ADA</strong>
+          filtered.map((p) => {
+            const max = Math.max(...p.tiers.map((t) => t.ada));
+            return (
+              <div
+                key={p.id}
+                role="row"
+                tabIndex={0}
+                className={`fla-dir-row ${p.id === "rover-bounty" ? "is-bounty" : ""}`}
+                onClick={() => onOpenProgram(p.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") onOpenProgram(p.id);
+                }}
+              >
+                <div role="cell" className="fla-dir-name">
+                  <span className={`fla-avatar cat-${p.category}`} aria-hidden="true">
+                    {p.title.slice(0, 1)}
+                  </span>
+                  <span>
+                    <strong>{p.title}</strong>
+                    <small>
+                      {p.categoryLabel} ·{" "}
+                      <a
+                        href={cardanoscanAddress(p.scriptAddress)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {p.scriptAddress.slice(0, 14)}…
+                      </a>
+                    </small>
+                  </span>
                 </div>
-                <div>
-                  <span>Tiers</span>
-                  <strong>
-                    {p.tiers.length === 1
-                      ? `${p.tiers[0]!.ada} ADA`
-                      : `${p.tiers.map((t) => t.ada).join(" / ")} ADA`}
-                  </strong>
+                <div role="cell" data-label="Status">{statusPill(p)}</div>
+                <div role="cell" className="num" data-label="In vault">
+                  {p.vaultRemainingAda.toLocaleString("en-US", { maximumFractionDigits: 1 })} ADA
                 </div>
-                <div>
-                  <span>{p.kind === "bounty" ? "Reports" : "Claims"}</span>
-                  <strong>{p.reportsCount}</strong>
+                <div role="cell" className="num" data-label="Max reward">
+                  {max.toLocaleString("en-US")} ADA
                 </div>
-                <div>
-                  <span>Paid</span>
-                  <strong>{p.paidAda} ADA</strong>
+                <div role="cell" className="num" data-label="Total paid">
+                  {p.paidAda.toLocaleString("en-US", { maximumFractionDigits: 1 })} ADA
+                </div>
+                <div role="cell" className="fla-dir-payout" data-label="Payout">
+                  {p.kind === "bounty" ? "Committee, or automatic if silent" : "Self-claim (Merkle proof)"}
+                </div>
+                <div role="cell" className="fla-dir-actions">
+                  <button
+                    type="button"
+                    className="fla-btn fla-btn-gold"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenProgram(p.id);
+                    }}
+                  >
+                    View
+                  </button>
                 </div>
               </div>
-
-              <div className="fla-card-meta fla-mono">
-                <a href={cardanoscanAddress(p.scriptAddress)} target="_blank" rel="noreferrer">
-                  {p.scriptAddress.slice(0, 20)}… ↗
-                </a>
-                <span>{p.statusReason}</span>
-              </div>
-
-              <div className="fla-card-actions">
-                <button type="button" className="fla-btn fla-btn-gold" onClick={() => onOpenProgram(p.id)}>
-                  Program details
-                </button>
-                <button type="button" className="fla-btn fla-btn-ghost" onClick={() => onStartSubmit(p.id)}>
-                  Submit report
-                </button>
-              </div>
-            </article>
-          ))
+            );
+          })
         )}
       </div>
     </div>

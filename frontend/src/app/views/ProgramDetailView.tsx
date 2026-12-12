@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, ExternalLink, Flame, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ExternalLink, Flame, Lock, ShieldCheck } from "lucide-react";
 import { AgentTerminal } from "../../missions/AgentTerminal";
 import { AntibioticScreen } from "../../missions/AntibioticScreen";
 import { CryptoBreakVisual } from "../../missions/CryptoBreakVisual";
@@ -25,235 +25,312 @@ export function ProgramDetailView({
   const [scannedFrames, setScannedFrames] = useState(0);
   const [verifiedDetection, setVerifiedDetection] = useState(false);
 
+  const maxReward = Math.max(...program.tiers.map((t) => t.ada));
+  const fee = program.feeBps / 10000;
+  const isBounty = program.kind === "bounty";
+  const live = chain.source === "koios-preprod";
+  const statusClass =
+    program.status === "frozen" ? "fla-pill-alarm" : program.status === "paused" ? "fla-pill-gold" : "fla-pill-teal";
+
   return (
-    <div className="fla-view">
+    <div className="fla-view fla-program">
       <button type="button" className="fla-back-link" onClick={onBack}>
-        <ArrowLeft size={15} /> Back to Explore
+        <ArrowLeft size={15} /> All programs
       </button>
 
-      {/* Immunefi-style header */}
-      <article className="fla-card">
-        <div className="fla-detail-head">
-          <div>
-            <span className="fla-kicker">{program.categoryLabel}</span>
-            <h1>{program.title}</h1>
-            <p className="fla-card-tagline" style={{ maxWidth: "70ch" }}>
-              {program.tagline}
-            </p>
-          </div>
-          <div className="fla-detail-cta">
-            <span
-              className={`fla-pill ${
-                program.status === "frozen"
-                  ? "fla-pill-alarm"
-                  : program.status === "paused"
-                    ? "fla-pill-gold"
-                    : "fla-pill-teal"
-              }`}
-            >
-              {program.status === "frozen" ? <Flame size={13} /> : <ShieldCheck size={13} />} {program.status}
+      {/* Header: identity on the left, the one action on the right */}
+      <header className="fla-prog-head">
+        <span className={`fla-avatar fla-avatar-lg cat-${program.category}`} aria-hidden="true">
+          {program.title.slice(0, 1)}
+        </span>
+        <div className="fla-prog-title">
+          <h1>{program.title}</h1>
+          <div className="fla-prog-tags">
+            <span className={`fla-pill ${statusClass}`}>
+              {program.status === "frozen" ? <Flame size={12} /> : <ShieldCheck size={12} />} {program.status}
             </span>
-            <button type="button" className="fla-btn fla-btn-gold" onClick={() => onStartSubmit(program.id)}>
-              Submit report →
-            </button>
+            <span className="fla-tag">{program.categoryLabel}</span>
+            <span className="fla-tag">Aiken</span>
+            <span className="fla-tag">Cardano preprod</span>
           </div>
         </div>
+        <button type="button" className="fla-btn fla-btn-gold" onClick={() => onStartSubmit(program.id)}>
+          Submit report
+        </button>
+      </header>
 
-        <dl className="fla-detail-stats">
-          <div>
-            <dt>Sponsor</dt>
-            <dd>
-              {program.sponsorLabel}{" "}
-              <a
-                href={cardanoscanAddress(program.sponsorAddress)}
-                target="_blank"
-                rel="noreferrer"
-                className="fla-mono fla-teal"
-              >
-                ({program.sponsorAddress.slice(0, 14)}… ↗)
-              </a>
-            </dd>
-          </div>
-          <div>
-            <dt>Vault balance ({chain.source === "koios-preprod" ? "live" : "snapshot"})</dt>
-            <dd>
-              <strong>{program.vaultRemainingAda.toLocaleString("en-US", { maximumFractionDigits: 2 })} ADA</strong>{" "}
-              <span className="fla-mist">/ {program.vaultInitialAda} ADA initial</span>
-            </dd>
-          </div>
-          <div>
-            <dt>Severity Tiers</dt>
-            <dd>{program.tiers.map((t) => `${t.name}: ${t.ada} ADA`).join(" · ")}</dd>
-          </div>
-          <div>
-            <dt>Protocol Fee (Economic Settings)</dt>
-            <dd>{(program.feeBps / 100).toFixed(1)}% ({program.feeBps} bps) · 24h timelock</dd>
-          </div>
-        </dl>
-      </article>
+      <div className="fla-prog-layout">
+        {/* Main column */}
+        <div className="fla-prog-main">
+          <section className="fla-sec">
+            <h2>Program overview</h2>
+            <p>{program.tagline}</p>
+            <p className="fla-dim">Protected by: {program.protectedBy}.</p>
+          </section>
 
-      {/* Scope & Rules */}
-      <div className="fla-two-col">
-        <article className="fla-card">
-          <span className="fla-kicker">Scope &amp; Contracts</span>
-          <h3>Assets in scope</h3>
-
-          <div className="fla-kv-list">
-            <div>
-              <span>Policy ID</span>
-              <a href={cardanoscanPolicy(program.policyId)} target="_blank" rel="noreferrer" className="fla-mono fla-teal">
-                {program.policyId.slice(0, 24)}… <ExternalLink size={11} style={{ display: "inline" }} />
-              </a>
-            </div>
-            <div>
-              <span>Script Address</span>
-              <a
-                href={cardanoscanAddress(program.scriptAddress)}
-                target="_blank"
-                rel="noreferrer"
-                className="fla-mono fla-teal"
-              >
-                {program.scriptAddress.slice(0, 24)}… <ExternalLink size={11} style={{ display: "inline" }} />
-              </a>
-            </div>
-            <div>
-              <span>Web Client</span>
-              <span className="fla-mono">https://first-light.pages.dev/#app</span>
-            </div>
-          </div>
-
-          <h4 className="fla-subhead">Repositories</h4>
-          <ul className="fla-clean-list">
-            {program.scopeRepos.map((r) => (
-              <li key={r.url}>
-                <a href={r.url} target="_blank" rel="noreferrer" className="fla-teal">
-                  {r.label} ↗
-                </a>
-              </li>
-            ))}
-          </ul>
-
-          <h4 className="fla-subhead">In Scope</h4>
-          <ul className="fla-clean-list">
-            {program.inScope.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </ul>
-
-          <h4 className="fla-subhead" style={{ color: "var(--a-alarm)" }}>
-            Out of Scope
-          </h4>
-          <ul className="fla-clean-list">
-            {program.outOfScope.map((item) => (
-              <li key={item} className="fla-dim">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </article>
-
-        <article className="fla-card">
-          <span className="fla-kicker">On-chain Rules &amp; Windows</span>
-          <h3>Commit → Reveal → Adjudication</h3>
-
-          <ol className="fla-rules-list">
-            <li>
-              <strong>1. Commit (Seal):</strong> Compute{" "}
-              <code>blake2b_256(blake2b_256(report) ‖ salt)</code> locally. Lock{" "}
-              <strong>{program.depositAda} ADA</strong> deposit ({program.commitWindowNote}).
-            </li>
-            <li>
-              <strong>2. Reveal:</strong> Publish the digest + salt before deadline ({program.revealWindowNote}).
-            </li>
-            <li>
-              <strong>3. Committee Triage or Permissionless Claim:</strong>{" "}
-              <span className="fla-gold">{program.responseWindowNote}</span>
-            </li>
-            <li>
-              <strong>4. Duplicates:</strong> {program.duplicatesRule}.
-            </li>
-          </ol>
-
-          <div className="fla-security-box">
-            <span className="fla-kicker">
-              <Lock size={12} style={{ display: "inline" }} /> Live Security Controls (
-              {chain.source === "koios-preprod" ? "Koios Preprod" : "snapshot"})
-            </span>
-            <div className="fla-sec-pills">
-              <span className={`fla-pill ${chain.emergencyPauseActive ? "fla-pill-gold" : "fla-pill-teal"}`}>
-                Guardian Pause: {chain.emergencyPauseActive ? "ACTIVE" : "clear"}
-              </span>
-              <span className={`fla-pill ${chain.breakerAlive ? "fla-pill-teal" : "fla-pill-alarm"}`}>
-                Breaker ALIVE: {chain.breakerAlive ? "minted / armed" : "BURNED (dab4abf5…)"}
-              </span>
-              <span className={`fla-pill ${chain.canary.alive ? "fla-pill-teal" : "fla-pill-alarm"}`}>
-                Quantum Canary: {chain.canary.alive ? "active" : "spent"}
-              </span>
-            </div>
-            <p className="fla-dim" style={{ margin: "0.55rem 0 0", fontSize: "0.84rem" }}>
-              Protected by: {program.protectedBy}. Economic fee tx:{" "}
-              <a
-                href={cardanoscanTx(PREPROD_DEPLOY.economicSettings.txHash)}
-                target="_blank"
-                rel="noreferrer"
-                className="fla-mono fla-teal"
-              >
-                {PREPROD_DEPLOY.economicSettings.txHash.slice(0, 12)}… ↗
-              </a>
+          <section className="fla-sec">
+            <h2>Rewards by severity</h2>
+            <p className="fla-dim">
+              Paid in ADA by the contract from the vault, in the same transaction that settles the report.
+              {isBounty ? " If the committee does not answer in time, the hunter claims the base tier alone." : ""}
             </p>
-          </div>
-        </article>
-      </div>
+            <div className="fla-table-wrap">
+              <table className="fla-table">
+                <thead>
+                  <tr>
+                    <th>Severity</th>
+                    <th className="num">Reward</th>
+                    <th className="num">Protocol fee</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...program.tiers].reverse().map((t) => (
+                    <tr key={t.name}>
+                      <td>
+                        <span className={`fla-sev sev-${(["critical", "high", "medium", "low"].find((k) => t.name.toLowerCase().includes(k)) ?? "low")}`}>{t.name}</span>
+                      </td>
+                      <td className="num">{t.ada.toLocaleString("en-US")} ADA</td>
+                      <td className="num fla-dim">{(t.ada * fee).toLocaleString("en-US", { maximumFractionDigits: 2 })} ADA</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
 
-      {/* Mission-specific live visual when inspecting one of the 3 live missions */}
-      {program.missionId && (
-        <div className="fla-two-col">
-          <AgentTerminal
-            missionId={program.missionId}
-            onSelectMission={(id) => onSelectMission(id)}
-            onScanFrame={setScannedFrames}
-            onVerified={setVerifiedDetection}
-          />
-          {program.missionId === "crypto-break" ? (
-            <CryptoBreakVisual />
-          ) : program.missionId === "antibiotic-demo" ? (
-            <AntibioticScreen />
-          ) : (
-            <SkyPlot scannedFrames={scannedFrames} verifiedCounted={verifiedDetection} />
-          )}
-        </div>
-      )}
+          <section className="fla-sec">
+            <h2>Assets in scope</h2>
+            <div className="fla-table-wrap">
+              <table className="fla-table">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Smart contract</td>
+                    <td>
+                      <a href={cardanoscanAddress(program.scriptAddress)} target="_blank" rel="noreferrer" className="fla-mono">
+                        {program.scriptAddress.slice(0, 28)}… <ExternalLink size={11} />
+                      </a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td>Minting policy</td>
+                    <td>
+                      <a href={cardanoscanPolicy(program.policyId)} target="_blank" rel="noreferrer" className="fla-mono">
+                        {program.policyId.slice(0, 28)}… <ExternalLink size={11} />
+                      </a>
+                    </td>
+                  </tr>
+                  {program.scopeRepos.map((r) => (
+                    <tr key={r.url}>
+                      <td>Source code</td>
+                      <td>
+                        <a href={r.url} target="_blank" rel="noreferrer">
+                          {r.label} <ExternalLink size={11} />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {program.inScope.length > 0 && (
+              <>
+                <h3>Impacts in scope</h3>
+                <ul className="fla-list">
+                  {program.inScope.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
 
-      {/* Real Preprod activity timeline */}
-      <article className="fla-card">
-        <div className="fla-panel-head">
-          <div>
-            <span className="fla-kicker">On-chain Activity</span>
-            <h3>Verified Preprod Transactions</h3>
-          </div>
-          <span className="fla-pill fla-pill-muted">
-            <Sparkles size={12} /> {program.activity.length} txs
-          </span>
-        </div>
+          <section className="fla-sec">
+            <h2>Rules</h2>
+            <ol className="fla-list fla-list-num">
+              <li>
+                <strong>Seal.</strong> Compute <code>blake2b_256(blake2b_256(report) ‖ salt)</code> locally and commit it
+                with a {program.depositAda} ADA deposit. {program.commitWindowNote}.
+              </li>
+              <li>
+                <strong>Reveal.</strong> Publish the report and salt before the deadline. {program.revealWindowNote}.
+              </li>
+              <li>
+                <strong>Settle.</strong> {program.responseWindowNote}
+              </li>
+              <li>
+                <strong>Duplicates.</strong> {program.duplicatesRule}.
+              </li>
+            </ol>
+            {program.outOfScope.length > 0 && (
+              <>
+                <h3>Out of scope</h3>
+                <ul className="fla-list fla-dim">
+                  {program.outOfScope.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
 
-        <div className="fla-timeline">
-          {program.activity.map((ev) => (
-            <div key={ev.txHash} className="fla-timeline-item">
-              <div className="fla-tl-dot" />
-              <div className="fla-tl-body">
-                <div className="fla-tl-top">
-                  <strong>{ev.label}</strong>
-                  <span className="fla-pill fla-pill-muted">{ev.actor}</span>
-                </div>
-                <p>{ev.detail}</p>
-                <a href={cardanoscanTx(ev.txHash)} target="_blank" rel="noreferrer" className="fla-mono fla-teal">
-                  tx {ev.txHash} ↗
-                </a>
+          {program.missionId && (
+            <section className="fla-sec">
+              <h2>Live demo</h2>
+              <div className="fla-two-col">
+                <AgentTerminal
+                  missionId={program.missionId}
+                  onSelectMission={(id) => onSelectMission(id)}
+                  onScanFrame={setScannedFrames}
+                  onVerified={setVerifiedDetection}
+                />
+                {program.missionId === "crypto-break" ? (
+                  <CryptoBreakVisual />
+                ) : program.missionId === "antibiotic-demo" ? (
+                  <AntibioticScreen />
+                ) : (
+                  <SkyPlot scannedFrames={scannedFrames} verifiedCounted={verifiedDetection} />
+                )}
               </div>
+            </section>
+          )}
+
+          <section className="fla-sec">
+            <h2>Activity</h2>
+            <div className="fla-table-wrap">
+              <table className="fla-table">
+                <thead>
+                  <tr>
+                    <th>Event</th>
+                    <th>By</th>
+                    <th>Transaction</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {program.activity.map((ev) => (
+                    <tr key={ev.txHash}>
+                      <td>
+                        <strong className="fla-ev">{ev.label}</strong>
+                        <span className="fla-ev-detail">{ev.detail}</span>
+                      </td>
+                      <td className="fla-dim">{ev.actor}</td>
+                      <td>
+                        <a href={cardanoscanTx(ev.txHash)} target="_blank" rel="noreferrer" className="fla-mono">
+                          {ev.txHash.slice(0, 10)}… <ExternalLink size={11} />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
+          </section>
         </div>
-      </article>
+
+        {/* Sidebar: the facts a researcher checks first */}
+        <aside className="fla-prog-side">
+          <div className="fla-side-card">
+            <span className="fla-side-label">Maximum reward</span>
+            <strong className="fla-side-big">{maxReward.toLocaleString("en-US")} ADA</strong>
+            <dl className="fla-side-dl">
+              <div>
+                <dt>Payout</dt>
+                <dd>{isBounty ? "Committee, or automatic if silent" : "Self-claim (Merkle proof)"}</dd>
+              </div>
+              <div>
+                <dt>Deposit to seal</dt>
+                <dd>{program.depositAda} ADA</dd>
+              </div>
+              <div>
+                <dt>Protocol fee</dt>
+                <dd>{(program.feeBps / 100).toFixed(1)}%</dd>
+              </div>
+              <div>
+                <dt>Sponsor</dt>
+                <dd>{program.sponsorLabel}</dd>
+              </div>
+              <div>
+                <dt>Network</dt>
+                <dd>Cardano preprod</dd>
+              </div>
+            </dl>
+            <ul className="fla-badges">
+              <li>On-chain vault</li>
+              <li>First sealed wins</li>
+              <li>No KYC</li>
+              <li>{isBounty ? "Committee triage" : "Script verifier (x402)"}</li>
+            </ul>
+          </div>
+
+          <div className="fla-side-card">
+            <span className="fla-side-label">Vault {live ? "· live" : "· snapshot"}</span>
+            <strong className="fla-side-big">
+              {program.vaultRemainingAda.toLocaleString("en-US", { maximumFractionDigits: 2 })} ADA
+            </strong>
+            <dl className="fla-side-dl">
+              <div>
+                <dt>Funded</dt>
+                <dd>{program.vaultInitialAda} ADA</dd>
+              </div>
+              <div>
+                <dt>Paid out</dt>
+                <dd>{program.paidAda} ADA</dd>
+              </div>
+              <div>
+                <dt>{isBounty ? "Reports" : "Claims"}</dt>
+                <dd>{program.reportsCount}</dd>
+              </div>
+              <div>
+                <dt>Vault address</dt>
+                <dd>
+                  <a href={cardanoscanAddress(program.scriptAddress)} target="_blank" rel="noreferrer" className="fla-mono">
+                    {program.scriptAddress.slice(0, 16)}… <ExternalLink size={11} />
+                  </a>
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="fla-side-card">
+            <span className="fla-side-label">
+              <Lock size={12} /> Safety switches
+            </span>
+            <ul className="fla-switches">
+              <li>
+                <span>Guardian pause</span>
+                <span className={`fla-pill ${chain.emergencyPauseActive ? "fla-pill-gold" : "fla-pill-teal"}`}>
+                  {chain.emergencyPauseActive ? "active" : "clear"}
+                </span>
+              </li>
+              <li>
+                <span>Breaker (ALIVE)</span>
+                <span className={`fla-pill ${chain.breakerAlive ? "fla-pill-teal" : "fla-pill-alarm"}`}>
+                  {chain.breakerAlive ? "armed" : "burned"}
+                </span>
+              </li>
+              <li>
+                <span>Quantum canary</span>
+                <span className={`fla-pill ${chain.canary.alive ? "fla-pill-teal" : "fla-pill-alarm"}`}>
+                  {chain.canary.alive ? "alive" : "spent"}
+                </span>
+              </li>
+            </ul>
+            <a
+              href={cardanoscanTx(PREPROD_DEPLOY.economicSettings.txHash)}
+              target="_blank"
+              rel="noreferrer"
+              className="fla-side-link"
+            >
+              Economic settings tx <ExternalLink size={11} />
+            </a>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }
