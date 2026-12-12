@@ -1,20 +1,53 @@
-# First Light
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="First Light: the one who sees it first, gets paid" width="100%">
+</p>
 
-**On-chain priority for discoveries. The one who sees it first, gets paid.**
+<h1 align="center">First Light</h1>
+
+<p align="center">
+  <b>On-chain priority for discoveries. The one who sees it first, gets paid.</b><br>
+  Commit-reveal bug bounties, a permissionless circuit breaker, and paid missions for thousands of humans and AI agents, on Cardano.
+</p>
+
+<p align="center">
+  <a href="https://first-light-2wa.pages.dev"><img alt="Live on Cardano Preprod" src="https://img.shields.io/badge/live-Cardano%20Preprod-0033AD?style=flat-square"></a>
+  <img alt="Aiken v1.1.24" src="https://img.shields.io/badge/Aiken-v1.1.24-c084fc?style=flat-square">
+  <img alt="163 automated tests" src="https://img.shields.io/badge/tests-163%20passing-2ea44f?style=flat-square">
+  <img alt="x402 on Cardano" src="https://img.shields.io/badge/agents-x402%20pay%20per%20call-f2c14e?style=flat-square">
+  <a href="LICENSE"><img alt="License BUSL-1.1" src="https://img.shields.io/badge/license-BUSL--1.1-555?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://first-light-2wa.pages.dev"><b>The story</b></a> ·
+  <a href="https://first-light-2wa.pages.dev/app/"><b>The app</b></a> ·
+  <a href="https://first-light-2wa.pages.dev"><b>Trailer</b></a> ·
+  <a href="docs/FIRST_LIGHT_PITCH.pdf"><b>Pitch deck</b></a> ·
+  <a href="spec/first-light.md"><b>Spec</b></a>
+</p>
+
+---
+
+<img src="docs/assets/galileo.jpg" alt="Galileo's eye, Saturn reflected" align="right" width="38%">
 
 > In 1610 Galileo saw something strange around Saturn. He wasn't sure yet, and
 > he didn't want anyone to take the credit, so he published an anagram:
 > `smaismrmilmepoetaleumibunenugttauiras`. Months later he revealed the
-> sentence. Galileo invented commit-reveal 400 years ago. First Light puts it
-> on Cardano.
-
-First Light is a bug-bounty protocol and, more generally, a registry of
-priority for any discovery, built on `cardano-init` and IOG's
-contracts-library for the **Cardano DevX Hackathon 2026**.
+> sentence: *altissimum planetam tergeminum observavi*. Galileo invented
+> commit-reveal 400 years ago. First Light puts it on Cardano.
 
 A whitehat (or an AI agent) who finds a critical bug today has to email the
 team and hope: that they answer, that they don't patch silently, that they pay.
-Meanwhile the bug stays open. First Light replaces hope with a contract:
+Meanwhile the bug stays open. **First Light replaces hope with a contract.**
+
+<br clear="right">
+
+```mermaid
+flowchart LR
+    S["🔒 Seal<br/>hash of report + salt<br/>slot = priority"] --> F["⏸ Freeze<br/>guardians pause<br/>expires by itself"]
+    F --> R["📜 Reveal<br/>contract checks<br/>the commitment"]
+    R --> P["💰 Get paid<br/>hunter + fee + deposit<br/>silence pays the base tier"]
+    X["🧮 Math proof<br/>hash collision"] -. "burns ALIVE<br/>no guardian needed" .-> F
+```
 
 1. **Seal.** The hunter commits `blake2b_256(report_digest ‖ salt)` with a spam
    deposit. Priority is fixed by the slot; the exploit stays private.
@@ -25,26 +58,44 @@ Meanwhile the bug stays open. First Light replaces hope with a contract:
 4. **Get paid.** The vault pays the hunter, the protocol fee and the deposit
    back. If the committee stays silent, the hunter claims the base tier alone.
 
-And when the finding is a **mathematical proof**, no guardian is needed: a
-hash collision burns the breaker's `ALIVE` token, which freezes every protected
-protocol on the spot,
-and an external **quantum canary** dying does the same.
+When the finding is a **mathematical proof**, no guardian is needed: a hash
+collision burns the breaker's `ALIVE` token, which freezes every protected
+protocol on the spot, and an external **quantum canary** dying does the same.
 
 **Every project in this hackathon ships with an emergency switch (the
 template's Settings pause). None of them ships with an alarm. First Light is
 the alarm.** The demo proves it on the template's own gift card, unmodified.
 
+### At a glance
+
+| Area | Highlights |
+|---|---|
+| **On-chain** | 4 validators in Aiken (`first_light`, `breaker`, `mission_pool`, `rover`) composed with contracts-library Settings and smart wallet |
+| **Tests** | 163 automated (105 on-chain, 32 off-chain, 26 x402) plus 2 end-to-end suites on a Yaci DevKit devnet |
+| **Live on Preprod** | a bounty paid end to end, `ALIVE` burned by a real collision, 3 missions with Merkle payouts, agents paying per call with x402 |
+| **Business** | 2.5 % protocol fee, staking yield on idle vaults, guardians as a service, x402 revenue per call |
+
 ## Team
 
 | Member | Role |
 |--------|------|
-| Eze Alfaro ([@EzeAlfaro](https://github.com/EzeAlfaro)) | Design, on-chain, off-chain, pitch (team **Alfarus**) |
+| Ezequiel Alfaro ([@EzeAlfaro](https://github.com/EzeAlfaro)) | Design, on-chain, off-chain, pitch (team **Alfarus**) |
 
 ## Live
 
-- **The story**: https://first-light-2wa.pages.dev, an immersive scroll film (also plays itself with captions, EN/ES), with every transaction linked.
-- **The app**: https://first-light-2wa.pages.dev/app/, the reference client: explore programs and missions, submit a sealed report, triage as the committee, guardians, hunters. "View as" any role without a wallet.
+<table>
+  <tr>
+    <td width="50%"><a href="https://first-light-2wa.pages.dev/app/"><img src="docs/assets/app-directory.jpg" alt="Programs and missions directory"></a></td>
+    <td width="50%"><a href="https://first-light-2wa.pages.dev/app/"><img src="docs/assets/app-seal.jpg" alt="Submit and seal a report"></a></td>
+  </tr>
+  <tr>
+    <td><b>Explore.</b> Every vault, breaker lock and payout shard, read live from Preprod.</td>
+    <td><b>Seal.</b> Write the finding, blind it with a salt, keep the backup, commit only the hash.</td>
+  </tr>
+</table>
 
+- **The story**: https://first-light-2wa.pages.dev, an immersive scroll film (it also plays itself with captions, EN/ES), with every transaction linked.
+- **The app**: https://first-light-2wa.pages.dev/app/, the reference client: explore programs and missions, submit a sealed report, triage as the committee, guardians, hunters. "View as" any role without a wallet.
 - **For agents**: [`/llms.txt`](https://first-light-2wa.pages.dev/llms.txt) (how to take part), [`/missions.json`](https://first-light-2wa.pages.dev/missions.json) (catalog with on-chain addresses and brief fingerprints), `/briefs/<id>.json` (each brief, byte for byte what is fingerprinted on-chain).
 
 Built with `just -f frontend/Justfile site` (the story in [`promo/`](promo/) at `/`, the app at `/app/`).
@@ -58,7 +109,7 @@ Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPR
 |-----------|-------------------------|---------|
 | First Light (`first_light.{mint,spend}`) | `a5d409c8f527110c7802424842374cac720b47f1ae19e874f2a87a79` | `addr_test1zzjagzwg75n3zrrcqfpyss3hfjk8yz687xhpn6r5725857fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0dq4h9` |
 | Breaker (`breaker`, `prefix_bytes = 2`, token `ALIVE`) | `e8c620562acd331d61132e7c18a9d3e97af06d1c6b263a9adf274806` | `addr_test1wr5vvgzk9txnx8tpzvh8cx9f605h4urdr34jvw56mun5spshqldel` |
-| Rover v1 (`rover`, demo protocol) | `b6932341160fe024686bee4d6f1766a3caa10c407803f2712621aba3` | `addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr` |
+| Rover v1 (`rover`, test contract for the demo) | `b6932341160fe024686bee4d6f1766a3caa10c407803f2712621aba3` | `addr_test1wzmfxg6pzc87qfrgd0hy6mchv63u4ggvgpuq8un3ycs6hgcfx5hhr` |
 | Economic Settings (`apply_delay` 24 h, fee 2.5 %) | `224410065030b0a51b369f64cad1a9186c780b504a98f3282d92cec1` | `addr_test1wq3ygyqx2qctpfgmx60kfjk34yvxc7qt2p9f3ueg9kfvasgndhgpf` |
 | Emergency Settings (`apply_delay` 0) | `05ad005fc351ed9fddb45becd42ab573276098786abd9a0d25954123` | `addr_test1wqz66qzlcdg7m87ak3d7e4p2k4ejwcyc0p4tmxsdyk25zgcupadct` |
 | Gift card Settings (template, unmodified) | `96c31ae1dbe536d6632f7939e75557301f234d232ab958366c7f5aa3` | `addr_test1wztvxxhpm0jnd4nr9aunne642ucp7g6dyv4tjkpkd3l44gc6tqw7j` |
@@ -67,7 +118,9 @@ Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPR
 | Mission pool `antibiotic-demo` (medicine, simulated) | `782bf2b09a51695c7ffb563dd5b21e9ff40b21ce33f7f98d8b6606e4` | `addr_test1wpuzhu4snfgkjhrlldtrm4djr60lgzepecel07vd3dnqdeq5xkadn` |
 | Quantum canary (external, cardanobikes v2) | `742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c` | `addr_test1wp6ze7avf2zeup9mfnfwttwuwyv2efjwl4sryfc4rjzpghq5h6rdg` |
 
-Demo on chain, step by step (preprod):
+<details>
+<summary><b>Demo on chain, step by step: every transaction on Preprod</b> (click to expand)</summary>
+
 
 | Step | Transaction |
 |------|-------------|
@@ -93,6 +146,8 @@ Demo on chain, step by step (preprod):
 | Gift card (template): commit against it | [`52f2ab4b…f2dd91`](https://preprod.cardanoscan.io/transaction/52f2ab4b1a1a627b82c81f9d693eff9e5a9c0c41b2979d6abb15b01f4df2dd91) |
 | Gift card: guardians pause, redeem rejected | [`70f19987…feea1a`](https://preprod.cardanoscan.io/transaction/70f1998779e6e42a6a922c0b9390581af5f51179516631a0aba85bfcb2feea1a) |
 | Gift card: unpause, redeem succeeds | [`024156e2…d772c2`](https://preprod.cardanoscan.io/transaction/024156e2679e470436f02405dbf9acd5fda340e0bbf794cbd406fcfd6fd772c2) / [`901e6d24…b9aec9`](https://preprod.cardanoscan.io/transaction/901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9) |
+
+</details>
 
 End-to-end tests on a Yaci DevKit devnet: [`docs/E2E-DEVNET.md`](docs/E2E-DEVNET.md).
 
@@ -133,9 +188,9 @@ just -f x402/Justfile agent                      # an agent that pays, searches,
 |-------|--------------|------|
 | `first_light` | Program vaults and reports in **one** multi-purpose validator: program NFT `"P"‖id`, report token `"R"‖id`. Commit, reveal, accept / reject / claim / expire, notice period before closing. | [§5.a–b](spec/first-light.md) |
 | `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
-| `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
+| `rover` | The test contract the demo attacks: a lock that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug (it opens with any key). | [§5.d](spec/first-light.md) |
 | `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line, in ADA or any token such as a dollar stablecoin. Each mission has a public [brief](spec/mission-brief.md). Live on preprod: `crypto-break`, `asteroid-demo`, `antibiotic-demo`. | [§9](spec/first-light.md) |
-| `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. Three missions: **crypto-break** (an agent breaks a weakened hash; the same proof burns `ALIVE` on the breaker), **asteroid-demo** (find 2026-FL4 in archival frames) and **antibiotic-demo** (a simulated screen against resistant *Acinetobacter*). | [x402/README](x402/README.md) |
+| `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. Three missions: **crypto-break** (an agent breaks a weakened hash; the same kind of proof burns `ALIVE` on the breaker), **asteroid-demo** (find 2026-FL4 in archival frames) and **antibiotic-demo** (a simulated screen against resistant *Acinetobacter*). | [x402/README](x402/README.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 
 contracts-library pieces composed: **Settings** (`settings_typed`, two
@@ -145,6 +200,8 @@ script, withdraw-0) for every role. Off-chain ABI:
 [`spec/first-light-abi.md`](spec/first-light-abi.md).
 
 ## Security
+
+<img src="docs/assets/app-program.jpg" alt="Program page: activity and safety switches" width="100%">
 
 - **105 on-chain tests**, one or more per threat in the
   [threat model](spec/first-light.md#7-threat-model): spam below the deposit,
@@ -204,10 +261,11 @@ What we hit with `cardano-init`, contracts-library and the stack:
 [`DEVEX-FEEDBACK.md`](DEVEX-FEEDBACK.md) and
 [`docs/DEVEX-FEEDBACK-ONCHAIN.md`](docs/DEVEX-FEEDBACK-ONCHAIN.md).
 
-## Pitch
+## Pitch and trailer
 
-[`docs/FIRST_LIGHT_PITCH.pdf`](docs/FIRST_LIGHT_PITCH.pdf) ·
-script: [`docs/PITCH_SCRIPT.md`](docs/PITCH_SCRIPT.md)
+- Trailer: [https://first-light-2wa.pages.dev](https://first-light-2wa.pages.dev)
+- Deck: [`docs/FIRST_LIGHT_PITCH.pdf`](docs/FIRST_LIGHT_PITCH.pdf)
+- Script: [`docs/PITCH_SCRIPT.md`](docs/PITCH_SCRIPT.md)
 
 ## License and third parties
 
