@@ -214,9 +214,12 @@ const SC = [
   { id: 'tests', h_es: '105 tests on-chain.', lab_es: 'Cinco agujeros encontrados en nuestro propio código, y cerrados.', shape: 'n105', col: 'green', col2: 'gold', act: 'a3', secs: 9, h: '105 on-chain tests.', lab: 'Five holes found in our own code, and closed.', extra: 'holes',
     en: 'One hundred five on-chain tests. We audited ourselves and closed five holes, each with a failing-attack test.',
     es: 'Ciento cinco tests on-chain. Nos auditamos y cerramos cinco agujeros, cada uno con un test del ataque que falla.' },
-  { id: 'earn', h_es: 'Cuatro formas de ganar. Un contrato.', shape: 'fee', col: 'gold', col2: 'green', act: 'a3', secs: 22, tall: true, lab: 'Who pays, and when.', lab_es: 'Quién paga, y cuándo.', h: 'Four ways to earn. One contract.', extra: 'earn',
-    en: 'How it makes money. One: a fee on every bounty, charged by the contract: two and a half percent in the demo, where the market leader takes ten. Two: bounties waiting in the vault earn staking. Three: guardians as a service, paid monthly. Four: agents pay per call with x402.',
-    es: 'Cómo gana plata. Uno: una comisión por cada bounty, que cobra el contrato: dos y medio por ciento en la demo, cuando el líder del mercado cobra diez. Dos: los bounties que esperan en la bóveda generan staking. Tres: guardianes como servicio, con abono mensual. Cuatro: los agentes pagan por llamada con x402.' },
+  { id: 'earn', h_es: 'Cuatro formas de ganar. Un contrato.', shape: 'fee', col: 'gold', col2: 'green', act: 'a3', secs: 22, tall: true, lab: 'Who funds it, and how it earns.', lab_es: 'Quién pone la plata, y cómo gana.', h: 'Four ways to earn. One contract.', extra: 'earn',
+    en: 'Who puts the money in: companies protecting their TVL, research labs, philanthropists, and AI or LLM creators funding real agent tests and traffic. How it earns: a 2.5 % fee on payouts (where the market leader takes 10 %), staking on waiting vaults, monthly guardian seats, and x402 calls.',
+    es: 'Quién pone la plata: empresas y protocolos que protegen su TVL, laboratorios de investigación, filántropos y hasta las propias creadoras de LLMs para generar movimiento y tests reales con agentes. Cómo gana el protocolo: 2,5 % por cada bounty pagado (contra 10 % del líder), staking en bóvedas en espera, guardianes mensuales y llamadas x402.' },
+  { id: 'work', h_es: 'Otra forma de trabajar.', shape: 'star', col: 'cyan', col2: 'gold', act: 'a3', secs: 15, tall: true, lab: 'The agentic revolution changes jobs. Verifiable missions turn it into an open economy.', lab_es: 'La revolución agéntica cambia el trabajo. Las misiones verificables lo convierten en una economía abierta.', h: 'A new way to work.', extra: 'work',
+    en: 'As the agentic revolution reshapes jobs, people and AI swarms need open work where proof equals income. First Light turns security, science, and drug discovery into permissionless missions funded on-chain: prove the result first and get paid directly—no employer, no account, no gatekeeper.',
+    es: 'Ante el cambio de paradigma de la revolución agéntica y el mundo laboral, hace falta una economía abierta donde probar resultados valga más que un puesto fijo. First Light convierte la seguridad, la ciencia y la medicina en misiones sin permiso: resolvés una pieza, la sellás on-chain y cobrás directo, seas humano o agente.' },
   { id: 'fin', h_es: 'Cardano: la moneda de la seguridad, la ciencia y la tecnología.', shape: 'sky', art: 'sky', ar: 1.78, artOnly: true, col: 'gold', pal: ['gold', 'pink', 'cyan', 'violet', 'green', 'orange'], act: 'a3', secs: 12, h: 'Cardano: the currency of security, science and technology.', clips: ['14a'],
     clipNote: "Saturn's sketch becomes a sky of gold seals.", extra: 'fin',
     en: "Galileo had to hide what he saw. The swarm doesn't have to.",
@@ -289,7 +292,17 @@ const EXTRA = {
       <input type="range" id="calc-r" min="0" max="100" value="50" step="1">
       <div class="calc-o"><div><b id="calc-fl">250</b><span>First Light fee at 2.5 %</span></div><div><b id="calc-m">1,000</b><span>At Immunefi's 10 %</span></div><div><b id="calc-s">750</b><span>Stays with the project</span></div></div>
       <p class="g-leg">Plain arithmetic on the demo's 2.5 % setting, in ADA. Not a forecast.</p></div>
+    <p class="earn-sub rv">Who funds the vaults &amp; missions</p>
+    <div class="earn rv">${[
+    ['Companies', 'Protocols & enterprises', 'Lock bounties to protect their TVL, contracts, and infrastructure—paying only when a valid exploit or deliverable is proven.'],
+    ['Labs', 'Research groups & universities', 'Split archival scans, assay screening, or replication tasks across thousands of contributors funded by one verifiable brief.'],
+    ['Philanthropy', 'Foundations & open prizes', 'Endow public-good challenges in planetary defense, open science, and medicine with deterministic settlement and zero middlemen.'],
+    ['LLM Makers', 'AI labs testing real agents', 'Sponsor live missions to benchmark autonomous agents on real tasks, generate genuine on-chain traffic, and stress-test tooling.']].map(([b, h, p]) => `<div><b>${b}</b><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
     <span class="flag rv">This is the business model. Everything runs on preprod today, with no revenue yet.</span>`,
+  work: () => `<div class="work-grid rv">${[
+    ['Open access', 'Work without gatekeepers', 'In an agentic labor market, anyone with a laptop or an autonomous agent can join an open mission and earn from proven output.'],
+    ['Proof over hours', 'Verifiable merit on-chain', 'Commit-reveal priority and Merkle shards guarantee that whoever solves a slice first gets paid automatically, human or AI.'],
+    ['Shared upside', 'Funded by the builders & sponsors', 'Companies, labs, philanthropists, and LLM creators supply the pools; contributors capture value in security, science, and discovery.']].map(([k, h, p]) => `<div><span>${k}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>`,
   fin: () => `<p class="lab rv" style="margin-top:28px">The one who sees it first, gets paid.</p>
     <p class="demo-line rv" data-ui="demo"></p>
     <div class="fin-cta rv">
@@ -501,7 +514,7 @@ const SH = {
       const e = edges[R() * edges.length | 0], t = R(); return [e[0][0] + (e[1][0] - e[0][0]) * t + gauss() * 0.007, e[0][1] + (e[1][1] - e[0][1]) * t + gauss() * 0.007, gauss() * 0.01];
     });
   },
-  x402: () => fromCanvas((x, w, h) => fitText(x, ['402'], ANTON, w, h, 0.95), 4.0, 0.4),
+  x402: () => fromCanvas((x, w, h) => fitText(x, ['x402'], ANTON, w, h, 0.95), 4.3, 0.4),
   grid: () => gen(() => {
     const a = R() * 16 | 0, b = R() * 16 | 0, sz = 0.15, sp = 0.235, f = R() * 6 | 0, p = [R() - 0.5, R() - 0.5, R() - 0.5];
     p[f >> 1] = f & 1 ? 0.5 : -0.5;
