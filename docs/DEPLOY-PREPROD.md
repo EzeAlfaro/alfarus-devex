@@ -90,6 +90,22 @@
 
 ---
 
-## 5. Limitaciones conocidas
+## 5. x402 Mission Gateway (`Preprod`)
 
+- **Agent Test Wallet (throwaway, no mnemonic in repo):** [`addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr`](https://preprod.cardanoscan.io/address/addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr)
+- **Payee (`X402_PAY_TO`):** [`addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq`](https://preprod.cardanoscan.io/address/addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq)
+- **Mission Brief Fingerprint (`blake2b_256`):** `835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda`
+- **Sanitized Agent Run Output:** [`docs/x402-agent-run.txt`](x402-agent-run.txt)
+- **Generated Seal Commitment (`2026-FL4`):** `2bd8d611e69175ab6e526f02656ae3a4f317d38d7b8cdee7a15d0ba777c76e0f`
+
+| Endpoint | Price Paid | Result | Transaction Hash (Cardanoscan Preprod) |
+|---|---|---|---|
+| `GET /missions/asteroid-demo/data` | `1 ADA` (`1_000_000` lovelace) | 12 archive frames (`8` candidate detections) | [`0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3`](https://preprod.cardanoscan.io/transaction/0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3) |
+| `POST /missions/asteroid-demo/verify` | `1 ADA` (`1_000_000` lovelace) | `valid: true` (`2026-FL4` track match) | [`16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72`](https://preprod.cardanoscan.io/transaction/16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72) |
+
+---
+
+## 6. Limitaciones conocidas
+
+- **Piso de `minUTxO` en x402 `GET /data`:** El precio original de `500_000` lovelace (`0.5 ADA`) fue rechazado por el facilitador `@x402/cardano` (`invalid_exact_cardano_payload_min_utxo_insufficient`, ya que el mínimo en Preprod para la dirección base del tesoro es `969_750` lovelace). Se elevó `prices.data` a `1_000_000` lovelace (`1 ADA`) en `x402/src/missions.ts` sin alterar `x402/missions/asteroid-demo.json` para conservar su hash canónico `blake2b_256` on-chain.
 - **Piso de `minUTxO` en fees menores a ~0.97 ADA:** En programas con tiers bajos (por ejemplo `10 ADA` con `fee_bps = 250`), el 2.5% da `250_000` lovelace (`0.25 ADA`), por debajo del `minUTxO` de Cardano (~`969_750` lovelace para la dirección base del tesoro). El off-chain aplica un piso mínimo de `1 ADA` (`1_000_000` lovelace) en la salida `treasuryFee`; ese complemento sale **estrictamente de la wallet del comité** y nunca del vault (el validador on-chain exige `paid_to_address >= fee` y `change >= -(payout + fee)`). En el deploy final (`tiers = [20, 50, 100] ADA`), el tier 2 (`100 ADA`) genera `2.5 ADA` de fee al tesoro por encima del `minUTxO` sin necesitar complemento.

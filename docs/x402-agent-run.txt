@@ -1,0 +1,10 @@
+agent addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr
+brief  Find 2026-FL4 in the archives  (blake2b_256 835d29fc8c037e8c…, compare with the shard datum)
+data   12 frames  (paid, tx 0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3)
+search 8 candidate detections
+verify valid: detection matches the predicted track  (paid, tx 16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72)
+
+Seal it with First Light (commit now, reveal later):
+  report      asteroid-demo|PanSTARRS-DR2|panstarrs-1000|2026-01-01T11:00:00.000Z|152.537457|12.704864
+  salt        b7edf2655614f9137973407b14242d40535b231f70f3562ff06607e2fd2eade0   (keep it secret until reveal)
+  commitment  2bd8d611e69175ab6e526f02656ae3a4f317d38d7b8cdee7a15d0ba777c76e0f

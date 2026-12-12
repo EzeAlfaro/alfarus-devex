@@ -110,5 +110,16 @@
     "claim1TxHash": "82f9f4957bd167e4299c053a6b603b753be887494e425641f76458c67c4c2e5c",
     "claim2TxHash": "93d9b47f27856a8cb84c781931e921a0a2b7d070561f8a51a8d462be9b513c6e",
     "duplicateClaimRejected": true
+  },
+  "x402": {
+    "missionId": "asteroid-demo",
+    "agentAddress": "addr_test1qpk64adz3pp3lyjld9dmvus2zz3w7lplt80l75cmj0tez9es272gz4ddna3r98zr9prt2kt3wy2wa84qwlmsy9fuvywq77jfmr",
+    "payTo": "addr_test1qr2h8t747t59uj0py5p8890h26vleumrdy3ylg356s2py8fwjgx5f6cf8hze5af9v4qzknfur32kswdcls0xstyef3hq0j86kq",
+    "briefHash": "835d29fc8c037e8cff50c37e5c70d696e8d9d622bd17322c7424c4730e0eaeda",
+    "dataPriceLovelace": "1000000",
+    "verifyPriceLovelace": "1000000",
+    "dataTxHash": "0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3",
+    "verifyTxHash": "16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72",
+    "commitment": "2bd8d611e69175ab6e526f02656ae3a4f317d38d7b8cdee7a15d0ba777c76e0f"
   }
 }

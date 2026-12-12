@@ -81,7 +81,7 @@ describe("x402 mission gateway", () => {
     const required = JSON.parse(Buffer.from(header!, "base64").toString());
     const accepts = required.accepts as { network: string; asset: string; amount: string; payTo: string }[];
     expect(accepts.every((a) => a.network === "cardano:preprod" && a.payTo === PAY_TO)).toBe(true);
-    expect(accepts.find((a) => a.asset === "lovelace")?.amount).toBe("500000");
+    expect(accepts.find((a) => a.asset === "lovelace")?.amount).toBe("1000000");
     expect(accepts.some((a) => a.asset !== "lovelace")).toBe(true);
   });
 

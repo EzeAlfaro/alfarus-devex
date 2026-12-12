@@ -40,14 +40,15 @@ export function fingerprint(bytes: string | Uint8Array): string {
 
 export function loadMission(id: string): Mission {
   if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`bad mission id: ${id}`);
-  const raw = readFileSync(join(missionsDir, `${id}.json`), "utf8");
+  const raw = readFileSync(join(missionsDir, `${id}.json`), "utf8").replace(/\r\n/g, "\n");
   const brief = JSON.parse(raw) as MissionBrief;
   return {
     brief,
     raw,
     fingerprint: fingerprint(raw),
     prices: {
-      data: "500000",
+      // Shelley base-address min-UTxO on Preprod is ~969,750 lovelace (0.5 ADA fails verification).
+      data: "1000000",
       verify: brief.verification.x402?.price ?? "1000000",
     },
   };

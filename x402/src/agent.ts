@@ -5,6 +5,7 @@
 //   just -f x402/Justfile agent
 
 import { randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { blake2b } from "@noble/hashes/blake2.js";
 import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@x402/fetch";
@@ -78,7 +79,7 @@ async function main() {
   console.log(`  commitment  ${commitment(verdict.report, salt)}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);
