@@ -218,7 +218,15 @@ export function App() {
           </p>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+          <a
+            className="btn"
+            href="#missions"
+            style={{ textDecoration: "none" }}
+            title="Jump to Sharded Mission Pools & x402 terminal"
+          >
+            Missions
+          </a>
           <button
             className="btn"
             onClick={() => setShowConfig((v) => !v)}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { App as MissionControl } from "../App";
 import { Film } from "./Film";
+import { MissionsSection } from "../missions/MissionsSection";
 import { RoverSim } from "./RoverSim";
 import { Swarm } from "./Swarm";
 
@@ -98,6 +99,7 @@ export function Landing() {
         <div className="fl-nav-links">
           <a href="#play">Play it</a>
           <a href="#world">For the world</a>
+          <a href="#missions">Missions</a>
           <a href="#mission-control">Live on preprod</a>
         </div>
       </nav>
@@ -170,6 +172,8 @@ export function Landing() {
             </figcaption>
           </figure>
         </section>
+
+        <MissionsSection />
 
         <section className="fl-section fl-econ" aria-labelledby="econ-title">
           <h2 id="econ-title" className="fl-h2">
