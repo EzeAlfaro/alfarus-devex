@@ -45,3 +45,10 @@ Commit-reveal disclosure for bug bounties exists on Ethereum (Hats Finance),
 emergency whitehat frameworks exist as SEAL Safe Harbor, and Peter Todd's hash
 collision bounties (Bitcoin, 2013) inspired the proof-of-break pause. No code
 from these projects is used.
+
+## Music (immersive story)
+
+- **"Infinite Perspective"** by Kevin MacLeod ([incompetech.com](https://incompetech.com)),
+  licensed under [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/).
+  Edited into a loop for the immersive story (`audio/score.mp3`). Credited in the
+  story's last scene.
