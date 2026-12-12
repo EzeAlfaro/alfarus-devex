@@ -10,6 +10,7 @@ const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
 // Set FRONT_URL to the address of the dashboard once it is online.
 const FRONT_URL = '/app/';
 const REPO = 'https://github.com/EzeAlfaro/alfarus-devex';
+const TRAILER_ID = 'mM0G7MgYArc';
 const TX = (h) => 'https://preprod.cardanoscan.io/transaction/' + h;
 const AD = (a) => 'https://preprod.cardanoscan.io/address/' + a;
 const POL = (p) => 'https://preprod.cardanoscan.io/tokenPolicy/' + p;
@@ -99,11 +100,15 @@ const CONTRACTS = [
 /* ------------------------------------------------------------------ copy */
 const UI = {
   en: { film: 'Play the film', stop: 'Stop the film', on: 'on', off: 'off', hold: 'Hold to break the seal', loading: 'Loading', scroll: 'Scroll down to explore',
+    trailerNav: 'Trailer', trailerBtn: 'Watch trailer', trailerTitle: 'First Light · Official Trailer', close: 'Close',
+    trailerNote: 'Ambient score paused while the trailer plays.', openYt: 'Open on YouTube',
     note: 'Sound makes it more immersive. You can turn it off at any time.', vol: 'Volume',
     def: 'An open protocol on Cardano that pays whoever proves a bug or a discovery first. In astronomy, first light is the first image a new telescope captures.',
     demo: 'We present a web app that shows the protocol working on Cardano preprod.', lang: 'ES', langAria: 'Cambiar a español',
     ok: 'confirmed', rej: 'rejected by the validator', live: (t) => 'Checked live on Koios preprod at ' + t, snap: 'Recorded on Cardano preprod. Every hash opens in the explorer.', conf: (n) => n.toLocaleString('en') + ' confirmations' },
   es: { film: 'Ver la película', stop: 'Parar la película', on: 'on', off: 'off', hold: 'Mantené apretado para romper el sello', loading: 'Cargando', scroll: 'Scrolleá hacia abajo para explorar',
+    trailerNav: 'Tráiler', trailerBtn: 'Ver tráiler', trailerTitle: 'First Light · Tráiler oficial', close: 'Cerrar',
+    trailerNote: 'Música de fondo en pausa mientras reproducís el tráiler.', openYt: 'Abrir en YouTube',
     note: 'El sonido la hace más inmersiva. Lo podés apagar cuando quieras.', vol: 'Volumen',
     def: 'Un protocolo abierto en Cardano que le paga a quien prueba primero un bug o un descubrimiento. En astronomía, first light es la primera imagen que capta un telescopio nuevo.',
     demo: 'Presentamos una webapp que muestra el protocolo funcionando en Cardano preprod.', lang: 'EN', langAria: 'Switch to English',
@@ -307,6 +312,7 @@ const EXTRA = {
     <p class="demo-line rv" data-ui="demo"></p>
     <div class="fin-cta rv">
       <a class="pill" href="${esc(FRONT_URL || REPO + '/tree/main/frontend')}" target="_blank" rel="noopener"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg>${FRONT_URL ? 'Open the prototype' : 'Run the dashboard'}</a>
+      <button class="pill ghost" type="button" id="btn-trailer-fin"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg><span data-ui="trailerBtn"></span></button>
       <a class="pill ghost" href="${REPO}" target="_blank" rel="noopener">Code on GitHub</a>
       <button class="pill ghost" type="button" id="btn-film2">Play the film again</button>
     </div>
@@ -334,6 +340,7 @@ function sceneHTML(s, i) {
       <p class="hero-def" data-ui="def"></p>
       <div class="hero-row"><p class="hero-sub" data-nar="${i}"></p>
         <div class="hero-cta"><button class="pill" type="button" id="btn-film3"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg><span data-ui="film"></span></button>
+        <button class="pill ghost" type="button" id="btn-trailer-hero"><svg viewBox="0 0 16 16"><path d="M3 2l10 6-10 6z"/></svg><span data-ui="trailerBtn"></span></button>
         <button class="scroll-hint" type="button" id="btn-scroll"><span class="sh-chev" aria-hidden="true"><i></i><i></i></span><span data-ui="scroll"></span></button></div></div></div></section>`;
   }
   const cls = ['sc', 'sc-' + s.id, s.id === 'fin' ? 'fin' : '', s.tall ? 'tall' : '', s.crisis ? 'crisis' : ''].join(' ');
@@ -402,7 +409,7 @@ async function checkChain() {
 const Snd = {
   // One looping audio file, started by the visitor's first press. No live synthesis.
   // Music: "Infinite Perspective" by Kevin MacLeod (incompetech.com), CC BY 3.0, edited into a loop.
-  on: true, el: null, ctx: null, lp: null, vol: 0.7, fx: 0,
+  on: true, el: null, ctx: null, lp: null, vol: 0.7, fx: 0, ducked: false, wasHiddenOn: false,
   init() {
     if (this.el) return;
     const a = this.el = new Audio('audio/score.mp3');
@@ -410,9 +417,9 @@ const Snd = {
     if (this.on) this.play();
   },
   play() { const a = this.el; if (!a) return; const p = a.play(); if (p && p.then) p.then(() => this.fade(this.vol)).catch(() => {}); else this.fade(this.vol); },
-  fade(to, done) {
+  fade(to, done, dur = 1600) {
     const a = this.el; if (!a) return; clearInterval(this.fx);
-    const from = a.volume, t0 = performance.now(), dur = 1600;
+    const from = a.volume, t0 = performance.now();
     this.fx = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / dur); try { a.volume = from + (to - from) * k; } catch (e) {} if (k >= 1) { clearInterval(this.fx); if (done) done(); } }, 40);
   },
   set(v) {
@@ -1244,12 +1251,59 @@ q('#btn-film3').addEventListener('click', () => startFilm(0));
 q('#btn-scroll').addEventListener('click', () => { if (film) stopFilm(); goTo(1, 1.4); });
 addEventListener('scroll', () => { D.body.classList.toggle('scrolled', scrollY > 60); }, { passive: true });
 q('#btn-film2').addEventListener('click', () => startFilm(0));
+let trailerOpen = false, trailerWasSoundOn = false, trailerLastFocus = null;
+function openTrailer() {
+  if (trailerOpen) return;
+  trailerOpen = true;
+  trailerLastFocus = D.activeElement;
+  if (film) stopFilm();
+  trailerWasSoundOn = Snd.on;
+  Snd.ducked = true;
+  if (Snd.el && !Snd.el.paused) Snd.fade(0, () => { if (Snd.el) Snd.el.pause(); }, 300);
+  if (lenis) lenis.stop();
+  D.body.classList.add('modal-open');
+  const stage = q('#trailer-stage');
+  stage.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${TRAILER_ID}?autoplay=1&rel=0&modestbranding=1&playsinline=1" title="First Light — Official Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+  const modal = q('#trailer-modal');
+  modal.hidden = false;
+  requestAnimationFrame(() => modal.classList.add('open'));
+  const closeBtn = q('#btn-trailer-close');
+  if (closeBtn) closeBtn.focus({ preventScroll: true });
+}
+function closeTrailer() {
+  if (!trailerOpen) return;
+  trailerOpen = false;
+  const stage = q('#trailer-stage');
+  if (stage) stage.innerHTML = '';
+  const modal = q('#trailer-modal');
+  modal.classList.remove('open');
+  setTimeout(() => { if (!trailerOpen) modal.hidden = true; }, 260);
+  D.body.classList.remove('modal-open');
+  if (lenis) lenis.start();
+  Snd.ducked = false;
+  if (trailerWasSoundOn && Snd.on) Snd.play();
+  if (trailerLastFocus && trailerLastFocus.focus) trailerLastFocus.focus({ preventScroll: true });
+}
+['#btn-trailer', '#btn-trailer-hero', '#btn-trailer-fin'].forEach((sel) => {
+  const el = q(sel); if (el) el.addEventListener('click', openTrailer);
+});
+q('#btn-trailer-close').addEventListener('click', closeTrailer);
+q('#trailer-modal').addEventListener('click', (e) => { if (e.target === q('#trailer-modal')) closeTrailer(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && trailerOpen) closeTrailer(); });
+D.addEventListener('visibilitychange', () => {
+  if (D.hidden) {
+    if (Snd.el && !Snd.el.paused) { Snd.wasHiddenOn = true; Snd.fade(0, () => { if (Snd.el) Snd.el.pause(); }, 250); }
+  } else if (Snd.wasHiddenOn) {
+    Snd.wasHiddenOn = false;
+    if (Snd.on && !Snd.ducked) Snd.play();
+  }
+});
 q('#btn-lang').addEventListener('click', () => setLang(LANG === 'en' ? 'es' : 'en'));
 q('#btn-sound').addEventListener('click', () => { Snd.init(); Snd.set(!Snd.on); });
 // Phones only let audio start inside a gesture that ends (touchend, pointerup, click),
 // not on the press itself, so the score started on the hold's pointerdown stays silent
 // there. Retry it on every such gesture until it plays (cheap: it stops once playing).
-const unlockAudio = () => { if (!Snd.on) return; Snd.init(); if (Snd.el && Snd.el.paused) Snd.play(); };
+const unlockAudio = () => { if (!Snd.on || Snd.ducked || D.hidden) return; Snd.init(); if (Snd.el && Snd.el.paused) Snd.play(); };
 ['pointerup', 'touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, unlockAudio, { passive: true }));
 // volume slider: sets the music level; moving it up from silence turns the sound back on
 q('#vol').addEventListener('input', (e) => {
