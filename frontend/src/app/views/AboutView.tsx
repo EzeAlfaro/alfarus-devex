@@ -143,8 +143,16 @@ export function AboutView() {
           Created for the Cardano DevX Hackathon 2026 on Cardano Preprod.
         </p>
         <div className="fla-doc-links">
+          <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noreferrer" className="fla-doc-link">
+            <span>Portfolio (ezequiel-alfaro.pages.dev)</span>
+            <ExternalLink size={14} />
+          </a>
           <a href="https://github.com/EzeAlfaro" target="_blank" rel="noreferrer" className="fla-doc-link">
             <span>GitHub Profile (@EzeAlfaro)</span>
+            <ExternalLink size={14} />
+          </a>
+          <a href="https://www.instagram.com/ezeeequiel90/" target="_blank" rel="noreferrer" className="fla-doc-link">
+            <span>Instagram (@ezeeequiel90)</span>
             <ExternalLink size={14} />
           </a>
           <a href={REPO} target="_blank" rel="noreferrer" className="fla-doc-link">

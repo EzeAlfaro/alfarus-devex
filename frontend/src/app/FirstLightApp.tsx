@@ -360,10 +360,18 @@ export function FirstLightApp() {
       >
         <span>
           First Light · Created by{" "}
-          <a href="https://github.com/EzeAlfaro" target="_blank" rel="noreferrer">
+          <a href="https://ezequiel-alfaro.pages.dev" target="_blank" rel="noreferrer">
             Ezequiel Alfaro
           </a>{" "}
-          (Team Alfarus) · Cardano DevX Hackathon 2026
+          (Team Alfarus) ·{" "}
+          <a href="https://github.com/EzeAlfaro" target="_blank" rel="noreferrer">
+            GitHub
+          </a>{" "}
+          ·{" "}
+          <a href="https://www.instagram.com/ezeeequiel90/" target="_blank" rel="noreferrer">
+            Instagram
+          </a>{" "}
+          · Cardano DevX Hackathon 2026
         </span>
         <span>Cardano Preprod reference client</span>
       </footer>

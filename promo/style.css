@@ -348,6 +348,10 @@ body.nogl #bd video.on{opacity:.62}
 /* music & creator credit */
 .author{margin:24px 0 0;font:500 13px/1.5 var(--mono);color:var(--gold);letter-spacing:.03em}
 .author a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.author-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:12px 0 0}
+.author-links a{font:500 12px/1 var(--mono);color:var(--ink);text-decoration:none;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(7,11,36,.55)}
+.author-links a:hover{border-color:var(--gold);color:var(--gold)}
+footer a{color:var(--gold);text-decoration:underline;text-underline-offset:2px}
 .credit{margin:22px 0 0;font:400 11.5px/1.5 var(--mono);color:rgba(255,255,255,.5);letter-spacing:.02em}
 .credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 /* volume slider next to the sound button */
