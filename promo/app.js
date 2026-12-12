@@ -1225,6 +1225,11 @@ q('#btn-film3').addEventListener('click', () => startFilm(0));
 q('#btn-film2').addEventListener('click', () => startFilm(0));
 q('#btn-lang').addEventListener('click', () => setLang(LANG === 'en' ? 'es' : 'en'));
 q('#btn-sound').addEventListener('click', () => { Snd.init(); Snd.set(!Snd.on); });
+// Phones only let audio start inside a gesture that ends (touchend, pointerup, click),
+// not on the press itself, so the score started on the hold's pointerdown stays silent
+// there. Retry it on every such gesture until it plays (cheap: it stops once playing).
+const unlockAudio = () => { if (!Snd.on) return; Snd.init(); if (Snd.el && Snd.el.paused) Snd.play(); };
+['pointerup', 'touchend', 'click', 'keydown'].forEach((t) => addEventListener(t, unlockAudio, { passive: true }));
 // volume slider: sets the music level; moving it up from silence turns the sound back on
 q('#vol').addEventListener('input', (e) => {
   const v = +e.target.value / 100; Snd.vol = v;
