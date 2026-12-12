@@ -51,7 +51,8 @@ body.ready #gl{opacity:1}
 body.ready #top{opacity:1;transform:none}
 #top>*{pointer-events:auto}
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;font:400 22px/1 var(--big);text-transform:uppercase;letter-spacing:.01em}
-.logo svg{width:30px;height:30px;fill:none;stroke:var(--gold);stroke-width:2}
+.logo-seal{width:36px;height:36px;border-radius:50%;object-fit:cover;mix-blend-mode:screen;filter:drop-shadow(0 0 8px rgba(242,196,109,.35));transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.logo:hover .logo-seal{transform:rotate(-8deg) scale(1.06)}
 nav{display:flex;gap:2px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 a.bk{text-decoration:none;display:inline-flex;align-items:center}
 #btn-sound{border:1px solid rgba(241,233,214,.2);border-radius:999px;padding:6px 14px;min-height:36px;margin-left:6px;gap:8px}
