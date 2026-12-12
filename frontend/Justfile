@@ -19,12 +19,30 @@ dev: _install
 build: _install
     npm run build
 
+# The public site: the immersive story (../promo) at "/", this app at "/app/".
+# Output: dist-site/, ready for Cloudflare Pages (wrangler pages deploy dist-site).
+[unix]
+site: _install
+    @rm -rf dist-site
+    @npx tsc -b && npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
+    @cp -R ../promo/. dist-site/
+    @rm -f dist-site/README.md dist-site/clips/README.md
+    @echo "site ready in frontend/dist-site (story at /, app at /app/)"
+
+[windows]
+site: _install
+    if (Test-Path dist-site) { Remove-Item -Recurse -Force dist-site }
+    npx tsc -b; npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
+    Copy-Item -Recurse -Force ../promo/* dist-site/
+    Remove-Item -Force -ErrorAction SilentlyContinue dist-site/README.md, dist-site/clips/README.md
+    Write-Host "site ready in frontend/dist-site (story at /, app at /app/)"
+
 test: _install
     npx tsc -b
 
 [unix]
 clean:
-    @rm -rf node_modules dist
+    @rm -rf node_modules dist dist-site
 
 [windows]
 clean:

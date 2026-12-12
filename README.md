@@ -40,6 +40,13 @@ the alarm.** The demo proves it on the template's own gift card, unmodified.
 |--------|------|
 | Eze Alfaro ([@EzeAlfaro](https://github.com/EzeAlfaro)) | Design, on-chain, off-chain, pitch (team **Alfarus**) |
 
+## Live
+
+- **The story**: https://first-light-2wa.pages.dev, an immersive scroll film (also plays itself with captions, EN/ES), with every transaction linked.
+- **The app**: https://first-light-2wa.pages.dev/app/, the reference client: explore programs and missions, submit a sealed report, triage as the committee, guardians, hunters. "View as" any role without a wallet.
+
+Built with `just -f frontend/Justfile site` (the story in [`promo/`](promo/) at `/`, the app at `/app/`).
+
 ## Deployed on preprod
 
 Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPROD.md)

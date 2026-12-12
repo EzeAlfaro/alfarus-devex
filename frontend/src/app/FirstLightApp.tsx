@@ -93,10 +93,12 @@ export function FirstLightApp() {
       <header className="fla-topbar">
         <div className="fla-brand-wrap">
           <a
-            href="#"
+            href={import.meta.env.BASE_URL === "/" ? "#" : "/"}
             className="fla-landing-link"
-            title="Back to Landing Story"
+            title="Back to the story"
             onClick={(e) => {
+              // On the combined site the story is a separate page at "/": plain navigation.
+              if (import.meta.env.BASE_URL !== "/") return;
               if (window.location.pathname !== "/") {
                 e.preventDefault();
                 window.history.pushState({}, "", "/");
