@@ -53,6 +53,7 @@ Full record with every transaction: [`docs/DEPLOY-PREPROD.md`](docs/DEPLOY-PREPR
 | Economic Settings (`apply_delay` 24 h, fee 2.5 %) | `224410065030b0a51b369f64cad1a9186c780b504a98f3282d92cec1` | `addr_test1wq3ygyqx2qctpfgmx60kfjk34yvxc7qt2p9f3ueg9kfvasgndhgpf` |
 | Emergency Settings (`apply_delay` 0) | `05ad005fc351ed9fddb45becd42ab573276098786abd9a0d25954123` | `addr_test1wqz66qzlcdg7m87ak3d7e4p2k4ejwcyc0p4tmxsdyk25zgcupadct` |
 | Gift card Settings (template, unmodified) | `96c31ae1dbe536d6632f7939e75557301f234d232ab958366c7f5aa3` | `addr_test1wztvxxhpm0jnd4nr9aunne642ucp7g6dyv4tjkpkd3l44gc6tqw7j` |
+| Mission pool `asteroid-demo` (`mission_pool`, 2 shards, ADA) | `a2ff60b76394be5b42abc18bd15b83963a782d112758d9ce87e3cbfa` | `addr_test1wz307c9hvw2tuk6z40qch52mswtr57pdzyn43kwwsl3uh7sx4lfx2` |
 | Quantum canary (external, cardanobikes v2) | `742cfbac4a859e04bb4cd2e5addc7118aca64efd603227151c84145c` | `addr_test1wp6ze7avf2zeup9mfnfwttwuwyv2efjwl4sryfc4rjzpghq5h6rdg` |
 
 Demo on chain, step by step (preprod):
@@ -67,6 +68,12 @@ Demo on chain, step by step (preprod):
 | Rover moves (shows `ALIVE` and the quantum canary) | [`1b448c3d…0c19fa3`](https://preprod.cardanoscan.io/transaction/1b448c3dfd18959d9ca9e06fe803d4b6ad542cbeaf54c596a1e346a5f0c19fa3) |
 | Collision proof burns `ALIVE` | [`dab4abf5…42faab`](https://preprod.cardanoscan.io/transaction/dab4abf50d3dece852122249b91d14a5d711157e87f07490e37532541c42faab) |
 | Rover move after the burn | rejected by the validator: `ALIVE` no longer exists |
+| Mission `asteroid-demo` opened: 2 shards, brief fingerprint `835d29fc…` in the datum | [`799e7174…ead818`](https://preprod.cardanoscan.io/transaction/799e7174acbad37b417bca20cd71b5a422ca4c48269708a13081941c85ead818) |
+| Payout list published (Merkle root) | [`f71debcc…e2f433`](https://preprod.cardanoscan.io/transaction/f71debcc4607cb7e624262827d03510b01e72710de0cf514c4054e87dce2f433) |
+| Two contributors withdraw their line (bitmap `0x8000` → `0xc000`) | [`82f9f495…4c2e5c`](https://preprod.cardanoscan.io/transaction/82f9f4957bd167e4299c053a6b603b753be887494e425641f76458c67c4c2e5c) / [`93d9b47f…513c6e`](https://preprod.cardanoscan.io/transaction/93d9b47f27856a8cb84c781931e921a0a2b7d070561f8a51a8d462be9b513c6e) |
+| Same line claimed again | rejected by the validator: bit already set |
+| An agent pays for the mission data with **x402** (1 ADA) | [`0040d34b…cd5aa3`](https://preprod.cardanoscan.io/transaction/0040d34be700d25d31eb1770ca4285e2a0114fe5a3e006f6514ebc2555cd5aa3) |
+| The agent pays the verifier with **x402** (1 ADA): detection valid, commitment ready to seal | [`16ea16fb…ae3d72`](https://preprod.cardanoscan.io/transaction/16ea16fb22ffdddb2f0bd306d36a20d52e279469b921f108d905a3cb91ae3d72) ([full run](docs/x402-agent-run.txt)) |
 | Gift card (template): commit against it | [`52f2ab4b…f2dd91`](https://preprod.cardanoscan.io/transaction/52f2ab4b1a1a627b82c81f9d693eff9e5a9c0c41b2979d6abb15b01f4df2dd91) |
 | Gift card: guardians pause, redeem rejected | [`70f19987…feea1a`](https://preprod.cardanoscan.io/transaction/70f1998779e6e42a6a922c0b9390581af5f51179516631a0aba85bfcb2feea1a) |
 | Gift card: unpause, redeem succeeds | [`024156e2…d772c2`](https://preprod.cardanoscan.io/transaction/024156e2679e470436f02405dbf9acd5fda340e0bbf794cbd406fcfd6fd772c2) / [`901e6d24…b9aec9`](https://preprod.cardanoscan.io/transaction/901e6d24bacde9942e080014a93654f923d64ab989b585daaa2c23403cb9aec9) |
@@ -111,7 +118,7 @@ just -f x402/Justfile agent                      # an agent that pays, searches,
 | `first_light` | Program vaults and reports in **one** multi-purpose validator: program NFT `"P"‖id`, report token `"R"‖id`. Commit, reveal, accept / reject / claim / expire, notice period before closing. | [§5.a–b](spec/first-light.md) |
 | `breaker` | Guardian-free pause: an `ALIVE` token that protected protocols must show, burned only against a hash-collision proof. | [§5.c](spec/first-light.md) |
 | `rover` | The demo protocol: a rover on Mars that refuses to move while paused, broken, or if the quantum canary died. v1 has a seeded authorization bug. | [§5.d](spec/first-light.md) |
-| `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line, in ADA or any token such as a dollar stablecoin. Each mission has a public [brief](spec/mission-brief.md). Not deployed yet. | [§9](spec/first-light.md) |
+| `mission_pool` | Missions for thousands of agents at once: a public, fingerprinted call with locked money, then one Merkle root per shard and each contributor withdraws their own line, in ADA or any token such as a dollar stablecoin. Each mission has a public [brief](spec/mission-brief.md). Live on preprod (`asteroid-demo`). | [§9](spec/first-light.md) |
 | `x402/` | The mission gateway: briefs free, data and verifiers paid per call with x402 on Cardano (`@x402/cardano`, ADA or USDM). The official facilitator runs inside. An agent pays, finds 2026-FL4 in archival frames, verifies and gets the First Light commitment to seal. | [x402/README](x402/README.md) |
 | Gift card (template) | Untouched `cardano-init` example, protected by putting the guardians in charge of its Settings. | [§5.e](spec/first-light.md) |
 

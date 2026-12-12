@@ -266,7 +266,9 @@ censored or faked: the mission is public, its money is visible and locked,
 and its brief is fingerprinted. Off-chain relays (indexers, webhooks, agent
 networks) amplify it.
 
-**Status.** 26 tests; not yet deployed on preprod. Integration with First
+**Status.** 26 tests; deployed on preprod as `asteroid-demo` (see
+`docs/DEPLOY-PREPROD.md`), with its data and verifier paid per call over x402
+(`x402/`). Integration with First
 Light reports (a mission's payout list built from accepted reports) is
 roadmap.
 

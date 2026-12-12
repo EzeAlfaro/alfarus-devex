@@ -8,10 +8,19 @@ stablecoin. Whoever runs the data or the verifier earns per call.
 
 ```
 agent ──GET  /missions/asteroid-demo/brief ──▶ free, + blake2b_256 fingerprint
-agent ──GET  /missions/asteroid-demo/data ───▶ 402 → pays 0.5 ADA → ephemeris + frames
+agent ──GET  /missions/asteroid-demo/data ───▶ 402 → pays 1 ADA → ephemeris + frames
 agent ──POST /missions/asteroid-demo/verify ─▶ 402 → pays 1 ADA → valid? + report to seal
 agent ── seals the report with First Light (commit now, reveal later) ──▶ mission_pool pays
 ```
+
+Prices are at least 1 ADA because every payment is a real output and must
+meet Cardano's minimum UTxO (about 0.97 ADA for a base address on preprod;
+the facilitator rejects 0.5 ADA). The brief's resource note says 0.5 ADA; the
+brief stays as fingerprinted on-chain, and the gateway's price is what the
+402 response states. USDM payments ($0.05 / $0.10) are the cheap path.
+
+A real run on preprod, with both payments on-chain:
+[`docs/x402-agent-run.txt`](../docs/x402-agent-run.txt).
 
 The official Cardano facilitator runs inside the gateway (`X402_FACILITATOR_URL`
 blank): it checks the signed payment before the handler runs and broadcasts it
