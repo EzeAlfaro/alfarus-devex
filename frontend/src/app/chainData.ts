@@ -6,6 +6,7 @@ import {
   type QuantumCanaryStatus,
 } from "../lib/cardano";
 import { LIVE_MISSIONS, type LiveMissionId, type MissionCategory } from "../missions/data";
+import { KOIOS_BASE } from "../lib/koios";
 
 export type ProgramKind = "bounty" | "mission";
 export type ProgramStatus = "open" | "paused" | "frozen";
@@ -699,7 +700,7 @@ export async function fetchAppChainState(signal?: AbortSignal): Promise<AppChain
     ];
 
     const [utxoRes, canary] = await Promise.all([
-      fetch("https://preprod.koios.rest/api/v1/address_utxos", {
+      fetch(`${KOIOS_BASE}/address_utxos`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ _addresses: addresses, _extended: true }),

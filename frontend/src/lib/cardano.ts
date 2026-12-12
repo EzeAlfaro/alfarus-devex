@@ -1,5 +1,6 @@
 import { blake2b } from "@noble/hashes/blake2b";
 import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils";
+import { KOIOS_BASE } from "./koios";
 
 export type ProviderKind = "koios" | "demeter" | "blockfrost";
 
@@ -290,7 +291,7 @@ export async function fetchPreprodTip(config: ChainConfig): Promise<PreprodTip> 
   if (config.koiosKey.trim()) {
     headers.Authorization = `Bearer ${config.koiosKey.trim()}`;
   }
-  const res = await fetch("https://preprod.koios.rest/api/v1/tip", { headers });
+  const res = await fetch(`${KOIOS_BASE}/tip`, { headers });
   if (!res.ok) {
     throw new Error(`Koios Preprod error (${res.status})`);
   }
@@ -350,7 +351,7 @@ export async function fetchAddressUtxoCount(
   if (config.koiosKey.trim()) {
     headers.Authorization = `Bearer ${config.koiosKey.trim()}`;
   }
-  const res = await fetch("https://preprod.koios.rest/api/v1/address_utxos", {
+  const res = await fetch(`${KOIOS_BASE}/address_utxos`, {
     method: "POST",
     headers,
     body: JSON.stringify({ _addresses: [cleanAddr] }),
@@ -394,7 +395,7 @@ export async function fetchQuantumCanaryStatus(
     headers.Authorization = `Bearer ${config.koiosKey.trim()}`;
   }
   const assetsRes = await fetch(
-    `https://preprod.koios.rest/api/v1/policy_asset_list?_asset_policy=${PREPROD_QUANTUM_CANARY_POLICY}`,
+    `${KOIOS_BASE}/policy_asset_list?_asset_policy=${PREPROD_QUANTUM_CANARY_POLICY}`,
     { headers },
   );
   if (!assetsRes.ok) throw new Error(`Koios canary check failed (${assetsRes.status})`);
@@ -412,7 +413,7 @@ export async function fetchQuantumCanaryStatus(
       checkedVia: "koios",
     };
   }
-  const utxoRes = await fetch("https://preprod.koios.rest/api/v1/asset_utxos", {
+  const utxoRes = await fetch(`${KOIOS_BASE}/asset_utxos`, {
     method: "POST",
     headers,
     body: JSON.stringify({

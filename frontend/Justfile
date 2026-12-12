@@ -24,7 +24,7 @@ build: _install
 [unix]
 site: _install
     @rm -rf dist-site
-    @npx tsc -b && npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
+    @npx tsc -b && VITE_KOIOS_URL=/api/koios npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
     @cp -R ../promo/. dist-site/
     @rm -f dist-site/README.md dist-site/clips/README.md
     @echo "site ready in frontend/dist-site (story at /, app at /app/)"
@@ -32,10 +32,14 @@ site: _install
 [windows]
 site: _install
     if (Test-Path dist-site) { Remove-Item -Recurse -Force dist-site }
-    npx tsc -b; npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
+    npx tsc -b; $env:VITE_KOIOS_URL='/api/koios'; npx vite build --base=/app/ --outDir dist-site/app --emptyOutDir
     Copy-Item -Recurse -Force ../promo/* dist-site/
     Remove-Item -Force -ErrorAction SilentlyContinue dist-site/README.md, dist-site/clips/README.md
     Write-Host "site ready in frontend/dist-site (story at /, app at /app/)"
+
+# Publish the site with its Koios proxy (run from here so functions/ is picked up).
+deploy-site: site
+    npx wrangler pages deploy dist-site --project-name first-light
 
 test: _install
     npx tsc -b

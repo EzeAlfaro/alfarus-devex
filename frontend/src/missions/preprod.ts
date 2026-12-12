@@ -1,4 +1,5 @@
 import { LIVE_MISSIONS, type LiveMissionId } from "./data";
+import { KOIOS_BASE } from "../lib/koios";
 
 export type MissionStage = "Open" | "Reviewing" | "Paying" | "Closing";
 
@@ -278,7 +279,7 @@ export async function fetchMissionChainState(
 ): Promise<MissionChainSnapshot> {
   const m = LIVE_MISSIONS[missionId];
   try {
-    const res = await fetch("https://preprod.koios.rest/api/v1/address_utxos", {
+    const res = await fetch(`${KOIOS_BASE}/address_utxos`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ _addresses: [m.address], _extended: true }),
