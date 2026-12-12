@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, RefreshCw, Shield, Wallet, X } from "lucide-react";
+import { ArrowLeft, Moon, RefreshCw, Shield, Sun, Wallet, X } from "lucide-react";
 import { APP_SNAPSHOT, fetchAppChainState, type AppChainState } from "./chainData";
 import {
   connectCip30Wallet,
@@ -31,6 +31,24 @@ type AppTab =
 const ROLES: AppRole[] = ["Sponsor", "Hunter", "Committee", "Guardian"];
 
 export function FirstLightApp() {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      const saved = localStorage.getItem("fl-app-theme");
+      if (saved === "dark" || saved === "light") return saved;
+    } catch {
+      /* storage unavailable */
+    }
+    return window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  });
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("fl-app-theme", next);
+    } catch {
+      /* storage unavailable */
+    }
+  };
   const [tab, setTab] = useState<AppTab>("explore");
   const [selectedProgramId, setSelectedProgramId] = useState<string>("rover-bounty");
   const [submitProgramId, setSubmitProgramId] = useState<string>("rover-bounty");
@@ -88,7 +106,7 @@ export function FirstLightApp() {
   };
 
   return (
-    <div className="fla-root">
+    <div className="fla-root" data-theme={theme}>
       {/* Top sticky bar */}
       <header className="fla-topbar">
         <div className="fla-brand-wrap">
@@ -139,6 +157,15 @@ export function FirstLightApp() {
         </nav>
 
         <div className="fla-topbar-right">
+          <button
+            type="button"
+            className="fla-theme-btn"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Light mode" : "Dark mode"}
+          >
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
           <span className={`fla-pill ${chain.source === "koios-preprod" ? "fla-pill-teal" : "fla-pill-gold"}`}>
             {chain.source === "koios-preprod" ? "Koios live" : "snapshot"}
           </span>
